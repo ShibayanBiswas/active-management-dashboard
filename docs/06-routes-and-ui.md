@@ -80,7 +80,7 @@ Intel hero and Desk Modules, plus the live **Product Book** (`MultiProductTable`
 2. **Desk Snapshot** — four `SpecRail` cards only: Volatility Surface, **Reference Nifty
    Price**, **Reference Sensex Price**, **Products Loaded**. **Products Loaded** is the
    ongoing book: unique Product Code and **Maturity Date** on or after the Asia/Kolkata
-   as-of. As of 2026-10-17 that is **2,207**. The full unique book is **2,505**; expired
+   as-of. As of 2026-10-17 that is **2,207**. The full unique book is **2,532**; expired
    names appear only under Desk Book → Expired. The count is recomputed on each load and
    again when the IST date changes, including while the desk stays open. There is no Expiries Tracked
    card on this page (that count remains on Logic Atlas and Surface

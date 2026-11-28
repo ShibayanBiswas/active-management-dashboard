@@ -130,12 +130,12 @@ The Multiple Product seed, merged sample XLSX, and runtime parser book come from
 under Downloads spanning FY21–FY27 (including Sensex books). Identity is **Product Code**
 (desk ISIN / series). Blank, NaN, and zero Required Quantity legs are dropped. When the
 same code appears in more than one file, the richer live leg book wins (no double-count).
-Products are sorted ascending by trade date. Locked shape: **2,505 products / 79,190 live
+Products are sorted ascending by trade date. Locked shape: **2,532 products / 78,990 live
 legs** in `lib/data/multi-products-seed.json`.
 
 | Check | Result |
 |-------|--------|
-| Product / leg count | **2,505 / 79,190** (seed JSON ≡ merged sample XLSX) |
+| Product / leg count | **2,532 / 78,990** (seed JSON ≡ merged sample XLSX) |
 | Unique Product Codes | One product per code (`uniqueProductsByIsin`) |
 | Blank / NaN / zero qty rows | Dropped |
 | Repeated option rows | Kept when price, spread, or quantity differs (`optionLegCloneKey`). An exact clone still drops. **43** products keep a repeated strike. Nifty Accelerator 671 has **192** rows |

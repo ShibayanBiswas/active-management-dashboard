@@ -70,6 +70,8 @@ export type ProductMaster = {
   prdPrice: number;
   /** Option book premium as fraction of mobilization. */
   premiumFraction?: number;
+  /** ISIN from the Primary product register, matched by series and name at collate time. */
+  isin?: string;
   legs: OptionLeg[];
 };
 

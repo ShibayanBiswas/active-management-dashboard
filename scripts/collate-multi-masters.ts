@@ -2,6 +2,9 @@
  * Collate Main Master products from every FY XLSM into one unique-ISIN book.
  * Identity = Product Code (desk ISIN / series code). Blank/zero Required Quantity
  * legs are already dropped by parseProductMasterBook. Sorted by trade date ascending.
+ * Each file is reconciled with the Primary product register (scripts/reconcile-primary.ts);
+ * the report lands in audit-logs/primary-reconciliation/collate-report.json.
+ * Flags: --no-persist skips the Mongo write, --no-reconcile parses the masters as typed.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -12,47 +15,22 @@ import { syncUnwindExpiries } from "./sync-observation-expiries";
 import { isinKey, uniqueProductsByIsin } from "../lib/multi/product-key";
 import type { ProductMaster } from "../lib/types";
 import { parseProductMasterBook } from "../lib/workbook/parse-multi-master";
+import { MAIN_MASTER_FILES } from "./main-master-files";
+import { emptyReport, enrichFromRegister, loadPrimaryRegister, rowReconciler } from "./reconcile-primary";
 
 loadEnvLocal();
 
-const FILES: Array<{ path: string; label: string }> = [
-  {
-    label: "Apr'21-Mar'22 4.5 Fwd",
-    path: String.raw`C:\Users\shiba\Downloads\Unwinding Calculator (New) Mar 2022 (Apr'21-Mar'22) 4.5 Fwd.xlsm`,
-  },
-  {
-    label: "Apr'22-Mar'23 4.5fwd",
-    path: String.raw`C:\Users\shiba\Downloads\Unwinding Calculator (New) Mar 2022 (Apr'22-Mar'23)_1_updated_4.5fwd.xlsm`,
-  },
-  {
-    label: "Apr'23-Mar'24 4.5 Fwd",
-    path: String.raw`C:\Users\shiba\Downloads\Unwinding Calculator (New) Mar 2022 (Apr'23-Mar'24) 4.5 Fwd.xlsm`,
-  },
-  {
-    label: "Apr'24-Mar'25 4.5Fwd",
-    path: String.raw`C:\Users\shiba\Downloads\Unwinding Calculator (New) Mar 2022 (Apr'24-Mar'25) 4.5Fwd.xlsm`,
-  },
-  {
-    label: "Apr'25-Mar'26 6",
-    path: String.raw`C:\Users\shiba\Downloads\Unwinding Calculator (New) Mar 2022 (Apr'25-Mar'26) 6.xlsm`,
-  },
-  {
-    label: "Apr'25-Mar'26 Sensex 4",
-    path: String.raw`C:\Users\shiba\Downloads\Unwinding Calculator (New) Mar 2022 (Apr'25-Mar'26)_Sensex Products 4.xlsm`,
-  },
-  {
-    label: "Apr'26-Mar'27",
-    path: String.raw`C:\Users\shiba\Downloads\Unwinding Calculator (New) Mar 2022 (Apr'26-Mar'27).xlsm`,
-  },
-  {
-    label: "Apr'26-Mar'27 Sensex",
-    path: String.raw`C:\Users\shiba\Downloads\Unwinding Calculator (New) Mar 2022 (Apr'26-Mar'27)_Sensex Products.xlsm`,
-  },
-];
+const FILES = MAIN_MASTER_FILES;
 
 function tradeTime(product: ProductMaster): number {
   const t = Date.parse(product.tradeDate);
   return Number.isFinite(t) ? t : 0;
+}
+
+function byTradeDate(a: ProductMaster, b: ProductMaster): number {
+  const dt = tradeTime(a) - tradeTime(b);
+  if (dt !== 0) return dt;
+  return a.productCode.localeCompare(b.productCode);
 }
 
 function score(product: ProductMaster): number {
@@ -68,6 +46,9 @@ function mergePrefer(a: ProductMaster, b: ProductMaster): ProductMaster {
 }
 
 async function main() {
+  const report = emptyReport();
+  const register = process.argv.includes("--no-reconcile") ? null : loadPrimaryRegister(report);
+  if (register) console.log("Primary register rows", report.register.rows, report.register.bySheet);
   const byIsin = new Map<string, { product: ProductMaster; source: string }>();
   let rawTotal = 0;
   let rawLegs = 0;
@@ -80,7 +61,11 @@ async function main() {
     console.log("\nParsing", file.label, "…");
     const started = Date.now();
     const buf = fs.readFileSync(file.path);
-    const products = parseProductMasterBook(buf);
+    const products = parseProductMasterBook(
+      buf,
+      undefined,
+      register ? { reconcileRows: rowReconciler(register, file.label, report) } : undefined,
+    );
     const legs = products.reduce((n, p) => n + p.legs.length, 0);
     rawTotal += products.length;
     rawLegs += legs;
@@ -107,11 +92,7 @@ async function main() {
   const collated = uniqueProductsByIsin(
     [...byIsin.values()]
       .map((entry) => entry.product)
-      .sort((a, b) => {
-        const dt = tradeTime(a) - tradeTime(b);
-        if (dt !== 0) return dt;
-        return a.productCode.localeCompare(b.productCode);
-      }),
+      .sort(byTradeDate),
   );
 
   const legCount = collated.reduce((n, p) => n + p.legs.length, 0);
@@ -141,12 +122,38 @@ async function main() {
   const expirySync = syncUnwindExpiries(collated);
   console.log("new primary expiry sync", expirySync);
 
+  if (register) {
+    enrichFromRegister(collated, register, report);
+    // The register can move a trade date, so the book is sorted again.
+    collated.sort(byTradeDate);
+    for (const [key, entry] of byIsin) report.productSources[key] = entry.source;
+    const reportPath = path.join(process.cwd(), "audit-logs/primary-reconciliation/collate-report.json");
+    fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+    fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    console.log("primary reconciliation", {
+      blankCodeBlocksDropped: report.blankCodeBlocksDropped.length,
+      codesRekeyed: report.codesRekeyed.length,
+      listingsDropped: report.listingsDropped.length,
+      factsOverridden: report.factsOverridden.length,
+      factsKept: report.factsKept.length,
+      legFlags: report.legFlags.length,
+      isinAttached: report.isinAttached,
+      productMatch: report.productMatch,
+      ownerItems: report.owner.length,
+    });
+    console.log("wrote", reportPath);
+  }
+
   const jsonPath = path.join(process.cwd(), "lib/data/multi-products-seed.json");
   fs.writeFileSync(jsonPath, JSON.stringify(collated));
   console.log("wrote", jsonPath, fs.statSync(jsonPath).size);
 
-  const persisted = await persistMultiProducts(collated, "collate-fy21-to-fy27");
-  console.log("mongo persisted", persisted);
+  if (process.argv.includes("--no-persist")) {
+    console.log("mongo persist skipped (--no-persist)");
+  } else {
+    const persisted = await persistMultiProducts(collated, "collate-fy21-to-fy27");
+    console.log("mongo persisted", persisted);
+  }
   console.log("Next: npm run build:samples");
   process.exit(0);
 }

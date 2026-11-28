@@ -76,6 +76,7 @@ export function toPlainProduct(product: ProductMaster): ProductMaster {
     ),
   };
   plain.premiumFraction = bookPremiumFraction(plain);
+  if (product.isin) plain.isin = String(product.isin).trim();
   return plain;
 }
 

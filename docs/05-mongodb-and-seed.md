@@ -40,8 +40,8 @@ Same fields as `VolSurface` in `lib/types.ts`, plus:
 
 Product documents on the desk. Same `ProductMaster` fields
 plus `bookKey: "multi-desk"`, `productKey` (`name::code`), `isActive`, `source`,
-`updatedAt`. Cold-start seed: `lib/data/multi-products-seed.json` — **2,505 products /
-79,190 live legs** (collated FY21–FY27 Main Masters via `npm run collate:multi` after
+`updatedAt`. Cold-start seed: `lib/data/multi-products-seed.json` — **2,532 products /
+78,990 live legs** (collated FY21–FY27 Main Masters via `npm run collate:multi` after
 dropping blank/NaN/zero qty rows and keeping one Product Code per richer leg book).
 Ongoing versus expired is **not stored**. Each Asia/Kolkata day, `/api/multi/dataset`
 recomputes Maturity Date against that as-of. Product Book / Unwinding / Pricer receive
@@ -114,10 +114,14 @@ What `npm run seed` writes (`scripts/seed-mongo.ts`):
 Master XLSM files (FY21–FY27, including Sensex books), keeps unique Product Codes
 (preferring the richer live leg book), drops blank/NaN/zero Required Quantity and
 duplicate option positions, sorts by trade date ascending, writes
-`lib/data/multi-products-seed.json` (**2,505 / 79,190**), then rewrites Option Expiry
+`lib/data/multi-products-seed.json` (**2,532 / 78,990**), then rewrites Option Expiry
 Dates from the Secondary New Primary Observation Average 1–7
 (`scripts/sync-observation-expiries.ts`), and replaces the
-`multi_products` book when Atlas is reachable. Gate: every ISIN in those eight files is
+`multi_products` book when Atlas is reachable (`--no-persist` skips that write). Each file is
+first reconciled with the Primary product register (`scripts/reconcile-primary.ts`, the
+Unwinding Calculator's doc 11 sets out the rules); the fixes it applied are written to
+`audit-logs/primary-reconciliation/collate-report.json`. `--no-reconcile` parses the masters as
+typed. `npm run verify:master-legs` checks every seed leg against its master cells. Gate: every ISIN in those eight files is
 ⊆ seed (`verify:downloads` — **0 missing**). Rebuild samples afterward with
 `npm run build:samples` (light headers, thin gray borders, compact cells; the repeated-rows
 multi sample is ~90 MB and gitignored). The legacy For Update XLSM remains a subset lock in
@@ -172,7 +176,7 @@ in [doc 02](02-calculation-logic.md) and [doc 03](03-pricer-logic.md).
 | `lib/data/product-master-seed.json` | Nifty Accelerator - 961, the engine golden fixture for the verify scripts (not loaded by the app) |
 | `lib/data/vol-surface-seed.json` | November 2026 grid, Reference Nifty 23,053.10, Reference Sensex 74,459.53 as of 1 Nov 2026 (30 Oct closes), Forward Sell Rate 6.60%, 14 live expiries, Deep = 55% |
 | `lib/data/vol-surface-golden-sep-2026.json` | Frozen September 2026 grid for the golden parity / pricer locks |
-| `lib/data/multi-products-seed.json` | 2,505 products / 79,190 live legs |
+| `lib/data/multi-products-seed.json` | 2,532 products / 78,990 live legs, 2,529 with an `isin` from the Primary register |
 | `lib/data/golden-parity.json` | Reference-book headline numbers for `verify:parity` |
 
 After changing the multi masters, always `npm run collate:multi` then `npm run build:samples`

@@ -19,7 +19,7 @@
 | `DESK_WRITE_KEY` | The Hedging Sheet's Desk Key, the same value as on the hedging-sheet and Unwinding projects (secret). Without it every upload and Save is refused with "Saving Is Turned Off" |
 
 Without `MONGODB_URI` the desk still runs on the seeds: `lib/data/multi-products-seed.json`
-(2,505 products) and `lib/data/vol-surface-seed.json`. Uploads then answer
+(2,532 products) and `lib/data/vol-surface-seed.json`. Uploads then answer
 `persisted: false` and live only in that server process. The collections are the
 Unwinding Calculator's multi layout (`vol_surfaces`, `multi_products`, `upload_logs`) inside
 `MONGODB_DB`; see [05 — MongoDB and seeding](05-mongodb-and-seed.md). `npm run seed`

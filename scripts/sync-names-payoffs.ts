@@ -19,7 +19,11 @@ const root = process.cwd();
 const multiPath = path.join(root, "lib/data/multi-products-seed.json");
 const singlePath = path.join(root, "lib/data/product-master-seed.json");
 const publicSingle = path.join(root, "public/data/product-master-seed.json");
-const secondaryPath = path.resolve(root, "../Secondary SP Dashboard/lib/data/master-seed.json");
+// Same override as sync-observation-expiries, so a collate can pin one New Primary bake.
+const secondaryPath = path.resolve(
+  root,
+  process.env.NEW_PRIMARY_SEED ?? "../Secondary SP Dashboard/lib/data/master-seed.json",
+);
 const swapPath = path.resolve(root, "../Swap Product/lib/data/multi-products-seed.json");
 
 /** Product numbers (3+ digits). Coupon percents and phase digits are ignored. */

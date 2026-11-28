@@ -459,11 +459,14 @@ const sample = [
 
   const has = (warnings: string[], text: string) => warnings.includes(text);
   check("fallback target is flagged", has(am(named("Nifty Accelerator - 671"), null).warnings, "Actual Target From Top Sell Put Strike"));
-  const p829 = named("Nifty Magnifier - 829");
-  const noCap = am(p829, null);
+  // The reconciled book carries a coupon on every live product, so 829 is priced with its coupon cleared.
+  const p829 = { ...named("Nifty Magnifier - 829"), coupon: 0 };
+  const inputs829 = inputsFor(p829);
+  const result829 = computeUnwind({ product: p829, surface, inputs: inputs829 });
+  const noCap = activeManagementQuote({ product: p829, asOf: AS_OF, result: result829, surface, fixings: inputs829.expirySpots, target: actualTargetFor(p829), expected: null, today: AS_OF });
   check(
     "coupon 0 leaves Max IRR blank and Current IRR uncapped",
-    noCap.maxIrr == null && noCap.currentIrr === irrSet(pricedOf(p829).result, p829).bookIRR && has(noCap.warnings, "No Max IRR Cap Because Coupon Or Tenor Is Zero"),
+    noCap.maxIrr == null && noCap.currentIrr === irrSet(result829, p829).bookIRR && has(noCap.warnings, "No Max IRR Cap Because Coupon Or Tenor Is Zero"),
   );
   const fixings740 = { ...pricedOf(p740).inputs.expirySpots! };
   delete fixings740["2026-06-30"];

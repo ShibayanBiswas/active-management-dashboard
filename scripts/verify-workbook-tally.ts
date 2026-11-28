@@ -246,10 +246,11 @@ const inBook = (leg: OptionLeg, qtyDriven: boolean) =>
       else effectiveMiss.push(`${p.row} ${p.name} ${got?.toFixed(2)} vs ${p.excel.AS.toFixed(2)}`);
     }
   }
-  check("Actual Target equals Calculator AR", targets === 127 && targetOk === targets, `${targetOk} of ${targets} ${targetMiss.join("; ")}`);
+  // 129 since the Primary reconciliation: Nifty Magnifier 628 and 680 now carry the workbook's names.
+  check("Actual Target equals Calculator AR", targets === 129 && targetOk === targets, `${targetOk} of ${targets} ${targetMiss.join("; ")}`);
   check(
     "Effective Target equals Calculator AS under the workbook fixing rule (715 is the known miss)",
-    effective === 81 && effectiveOk === 80 && effectiveMiss.length === 1 && effectiveMiss[0]!.includes("Nifty Accelerator - 715"),
+    effective === 83 && effectiveOk === 82 && effectiveMiss.length === 1 && effectiveMiss[0]!.includes("Nifty Accelerator - 715"),
     `${effectiveOk} of ${effective} ${effectiveMiss.join("; ")}`,
   );
 

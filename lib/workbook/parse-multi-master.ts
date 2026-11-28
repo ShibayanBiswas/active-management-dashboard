@@ -193,6 +193,42 @@ function looksLikeMasterHeader(row: (string | number | Date | null)[] | undefine
   return hasProduct && hasStrike;
 }
 
+/** One Main Master data row as the collate-only reconciliation sees it, after fill-down. */
+export type MasterRowView = {
+  index: number;
+  /** Row number in the sheet (1-based), for the report and the verbatim leg check. */
+  sheetRow: number;
+  name: string;
+  code: string;
+  /** The Product Code cell was blank in the sheet, before fill-down. */
+  codeWasBlank: boolean;
+  mobilization: number;
+  initialLevel: number;
+  faceValue: number;
+  coupon: number | null;
+  optionType: string;
+  strike: number | null;
+  spreads: number | null;
+  /** Option Expiry Date as YYYY-MM-DD, or "" when blank. */
+  expiry: string;
+  /** Payoff Formula text as typed. */
+  formula: string;
+  /** Required Quantity as signed in the sheet; null when it is not a live leg. */
+  reqQuantity: number | null;
+};
+
+/**
+ * Edit a reconciliation applies to one row before rows are grouped into products: a new
+ * Product Code (moving the row's whole block to its own series) or a drop. Option cells are
+ * never edited.
+ */
+export type MasterRowEdit = { code?: string; drop?: boolean };
+
+type ParseMasterOptions = {
+  /** Collate only. Desk uploads never pass it, so their parse is unchanged. */
+  reconcileRows?: (rows: MasterRowView[]) => Map<number, MasterRowEdit>;
+};
+
 /**
  * Parse every product on a Main Master File (or 28-column sample) into separate books.
  * Does not replace the single-product parser.
@@ -202,7 +238,11 @@ function looksLikeMasterHeader(row: (string | number | Date | null)[] | undefine
  * Face Value, Contingent Coupon, costs, Margin Funding Rate) is reported there instead of parsed
  * with a placeholder. Desk uploads pass it and reject on any issue.
  */
-export function parseProductMasterBook(buffer: ArrayBuffer | Buffer, issues?: string[]): ProductMaster[] {
+export function parseProductMasterBook(
+  buffer: ArrayBuffer | Buffer,
+  issues?: string[],
+  options?: ParseMasterOptions,
+): ProductMaster[] {
   const kind = typeof Buffer !== "undefined" && Buffer.isBuffer(buffer) ? "buffer" : "array";
   const namesWb = XLSX.read(buffer, { type: kind, bookSheets: true, bookProps: true });
   const preferred =
@@ -243,6 +283,7 @@ export function parseProductMasterBook(buffer: ArrayBuffer | Buffer, issues?: st
 
   const idx = (field: ColKey) => colOf(headers, field);
   const dataRows: (string | number | Date | null)[][] = [];
+  const dataRowNumbers: number[] = [];
   const expiryIdx = idx("expiry");
   const strikeIdx = idx("strike");
   for (let r = headRow + 1; r < grid.length; r++) {
@@ -256,6 +297,7 @@ export function parseProductMasterBook(buffer: ArrayBuffer | Buffer, issues?: st
       continue;
     }
     dataRows.push(row);
+    dataRowNumbers.push(r + 1);
   }
 
   function rowIsinKey(row: (string | number | Date | null)[]): string {
@@ -282,6 +324,13 @@ export function parseProductMasterBook(buffer: ArrayBuffer | Buffer, issues?: st
     }
   }
   fillColumn("productName", false);
+  const blankCodeRows = new Set<(string | number | Date | null)[]>();
+  if (idx("productCode") >= 0) {
+    for (const row of dataRows) {
+      const cell = row[idx("productCode")];
+      if (cell == null || String(cell).trim() === "") blankCodeRows.add(row);
+    }
+  }
   fillColumn("productCode", false);
   // Nifty Accelerator 814's later rows keep the name 814 but the code cell is the
   // previous product's code. While the name stays the same, keep the code from
@@ -313,10 +362,52 @@ export function parseProductMasterBook(buffer: ArrayBuffer | Buffer, issues?: st
   fillColumn("spreads", true);
   fillColumn("originalSide", true);
 
+  let groupRows = dataRows;
+  if (options?.reconcileRows) {
+    const cell = (row: (string | number | Date | null)[], field: ColKey) => {
+      const c = idx(field);
+      return c >= 0 ? row[c] : null;
+    };
+    const finiteOrNull = (v: unknown): number | null => {
+      if (v == null || v === "") return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    };
+    const views: MasterRowView[] = dataRows.map((row, index) => {
+      const coupon = finiteOrNull(cell(row, "coupon"));
+      const expiry = cell(row, "expiry");
+      return {
+        index,
+        sheetRow: dataRowNumbers[index]!,
+        name: String(cell(row, "productName") ?? "").trim(),
+        code: String(cell(row, "productCode") ?? "").trim(),
+        codeWasBlank: blankCodeRows.has(row),
+        mobilization: num(cell(row, "mobilization")),
+        initialLevel: num(cell(row, "initialNiftyLevel")),
+        faceValue: num(cell(row, "faceValue")),
+        coupon: coupon == null ? null : coupon > 5 ? coupon / 100 : coupon,
+        optionType: String(cell(row, "optionType") ?? "").trim(),
+        strike: finiteOrNull(cell(row, "strike")),
+        spreads: finiteOrNull(cell(row, "spreads")),
+        expiry: expiry == null || expiry === "" ? "" : excelDateToIso(expiry).slice(0, 10),
+        formula: String(cell(row, "formulae") ?? "").trim(),
+        reqQuantity: liveRequiredQuantity(cell(row, "reqQuantity")),
+      };
+    });
+    const edits = options.reconcileRows(views);
+    groupRows = [];
+    dataRows.forEach((row, index) => {
+      const edit = edits.get(index);
+      if (edit?.drop) return;
+      if (edit?.code && codeCol >= 0) row[codeCol] = edit.code;
+      groupRows.push(row);
+    });
+  }
+
   // Group by Product Code (ISIN) only — same code with different name spellings stays one product.
   const groups = new Map<string, (string | number | Date | null)[][]>();
   const order: string[] = [];
-  for (const row of dataRows) {
+  for (const row of groupRows) {
     const name = String(row[idx("productName")] ?? "").trim();
     const code = String(row[idx("productCode")] ?? "").trim();
     if (!name && !code) continue;

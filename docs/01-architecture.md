@@ -49,7 +49,7 @@ MongoDB Atlas  database: MONGODB_DB (default active_management)
 
 Fallback seeds (always present):
   lib/data/vol-surface-seed.json
-  lib/data/multi-products-seed.json   (2,505 products / 79,190 live legs)
+  lib/data/multi-products-seed.json   (2,532 products / 78,990 live legs)
 
 Engine golden fixtures (verify scripts only):
   lib/data/product-master-seed.json   (Nifty Accelerator - 961)
@@ -67,7 +67,7 @@ the selected product in the browser from the book already on screen, so they nev
 depend on a warm lambda.
 
 When Atlas `multi_products` still matches the collated seed fingerprint, `/api/multi/dataset`
-serves the deployment seed instead of pulling ~17 MB / 2,505 docs from Atlas on every cold
+serves the deployment seed instead of pulling ~17 MB / 2,532 docs from Atlas on every cold
 lambda (meta doc `kind: "book-meta"`). A desk upload or edit made on the current
 deployment seed loads from Mongo; an Atlas book written on an older seed gives way to the
 new deployment's seed.

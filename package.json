@@ -39,7 +39,8 @@
     "build:samples:repeated": "npx tsx scripts/build-sample-inputs.ts --repeated-only",
     "ensure:repeated-sample": "npx tsx scripts/ensure-repeated-sample.ts",
     "verify:alignment": "npx tsx scripts/audit-desk-book-alignment.ts",
-    "verify:mongo": "npx tsx scripts/test-mongo.ts"
+    "verify:mongo": "npx tsx scripts/test-mongo.ts",
+    "verify:master-legs": "npx tsx scripts/verify-master-legs.ts"
   },
   "dependencies": {
     "clsx": "2.1.1",

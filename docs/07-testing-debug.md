@@ -24,7 +24,7 @@ npm run verify:vol-expiries  # November 2026 expiries 23-Nov-26 … 26-Mar-31, D
 npm run verify:xlsm      # replay Calculator / Main Master / Pricer on the sample XLSM surface
 npm run verify:exports   # Options Book PDF layout (11 cols, no Quantity Rounded); Excel sheet count
 npm run verify:levels    # Initial Underlying Level + Contingent Level header/quote lock
-npm run verify:multi-parse  # collated 2,505 / 79,190 ≡ seed ≡ sample; For Update subset lock + Unwind Diff
+npm run verify:multi-parse  # collated 2,532 / 78,990 ≡ seed ≡ sample; For Update subset lock + Unwind Diff
 npm run verify:downloads # multi quotes + Product Book / Options / Pricer Excel + zero-indent autofit + 8 XLSM ⊆ seed
 npm run verify:pricing   # vol interp, BS price/delta, unwind marks, distinct deltas across expiries
 npm run verify:desk      # live 3006 pages + multi APIs + market levels; skips if server is down
@@ -32,6 +32,7 @@ npx tsx scripts/e2e-xlsm-economics.ts  # Main Master economics vs computeUnwind 
 npm run verify:alignment # multi spans keep Reported Inbuilt aligned
 npm run verify:embed     # SP Workstation postMessage navigation contract (active-management:navigate)
 npm run verify:mongo     # Atlas connectivity + URI sanitiser (needs MONGODB_URI)
+npm run verify:master-legs  # every seed leg against its cells in the eight Main Masters (reads Downloads)
 npm run verify           # typecheck + every verify:* suite above except desk and mongo
 npm run dev              # http://localhost:3006
 npm run build            # production build — stop dev first
@@ -140,7 +141,7 @@ confirms `/api/multi/dataset` updates. That e2e block writes to Atlas when `MONG
 
 ### `verify:downloads` — `scripts/verify-download-pipeline.ts`
 
-Prices every **live-maturity** multi product (2,207 on 2026-10-17 / full seed 2,505), builds a Product Book
+Prices every **live-maturity** multi product (2,207 on 2026-10-17 / full seed 2,532), builds a Product Book
 xlsx with finite quotes, and builds single + multi Unwinding workbooks with an Options Book
 sheet whose row count matches each product’s legs. Asserts **zero cell indent** and
 content-sized column widths on Product Book, Options Book, Pricer, and Unwinding Summary.
@@ -159,7 +160,7 @@ Buy and Sell of the same Put correctly share one BS delta.
 Run with `npm run dev` on 3006. Locks Markdown preview (one H1, even fences, relative
 links), the shared 28 Product Master headers on both samples, every desk route HTTP 200,
 the multi dataset shape (14 November expiries / 6.60 percent forward; live products under the
-2,505-product book, more than 50,000 live legs, product 1567 present), Yahoo market levels,
+2,532-product book, more than 50,000 live legs, product 1567 present), Yahoo market levels,
 and a finite live Product Book quote for product 1567 from `POST /api/multi/quotes`. If
 port 3006 is down, docs and header checks still run and the HTTP block is skipped.
 

@@ -2,7 +2,7 @@
 
 Anand Rathi Wealth desk application for structured-product **unwind and redemption
 valuation** across the whole live book. It is the Unwinding Calculator's **Multiple Product
-Version**, served at the root routes: the same 2,505-product master, the same Product Book,
+Version**, served at the root routes: the same 2,532-product master, the same Product Book,
 five-tab Unwinding Calculator, Pricer Table, uploads, Logic Atlas, exports and numbers. There
 is no Single Product Version. A fully dynamic Black–Scholes option book, NBFC and premium
 grown values, whole-book economics, and Product, Client and Residual internal rates of return
