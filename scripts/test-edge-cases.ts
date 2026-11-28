@@ -5,7 +5,7 @@
  * 3. Unwind before allotment — invested tenor clamps to zero.
  * 4. Every numeric output is finite for extreme spots.
  */
-import { computeUnwind, expiredIntrinsicMark, expiredSellPutMark } from "../lib/engine/unwind";
+import { computeUnwind, expiredIntrinsicMark, expiredSellPutMark, rateZeroCoupon } from "../lib/engine/unwind";
 import { bookPremiumFraction } from "../lib/engine/product-premium";
 import { priceLeg } from "../lib/engine/pricer";
 import { collectExpiredLegExpiryDates } from "../lib/engine/expiry-spots";
@@ -43,7 +43,9 @@ import productSeed from "../lib/data/product-master-seed.json";
 import multiSeed from "../lib/data/multi-products-seed.json";
 import volSeed from "../lib/data/vol-surface-seed.json";
 import goldenSepSurface from "../lib/data/vol-surface-golden-sep-2026.json";
-import { parseISODate, underlyingFromProductName, computeGroupedRowSpans, computeRowSpans, deskTodayISO, formatNumber, roundDeskMoney } from "../lib/utils";
+import { formatPct, forKey, parseISODate, underlyingFromProductName, computeGroupedRowSpans, computeRowSpans, deskTodayISO, formatNumber, roundDeskMoney } from "../lib/utils";
+import { irrSet } from "../lib/active-management/irr";
+import { scenarioChange } from "../lib/active-management/scenario";
 import {
   ACTIVE_MANAGEMENT_BOOK_HEADERS,
   OPTION_BOOK_HEADERS,
@@ -345,7 +347,8 @@ function allFinite(obj: Record<string, unknown>, prefix: string) {
     inputs: { debentures: 800, unwindDate: product.allotmentDate.slice(0, 10), spot: 17800 },
   });
   check("allotment-day invested tenor = 0", result.investedTenorDays === 0);
-  check("allotment-day client IRR finite", Number.isFinite(result.clientIRR));
+  // Nothing invested yet: no Client IRR (shown "-"), never NaN or Infinity.
+  check("allotment-day client IRR is no rate", result.clientIRR === null, String(result.clientIRR));
   allFinite(result.masterEconomics as unknown as Record<string, unknown>, "allotment-day economics");
 }
 
@@ -1148,6 +1151,102 @@ check(
 );
 const outside = premiumOutflowInWindow([oneExpiry], () => null, "2020-01-02", "2020-01-31");
 check("premium outflow card ignores products with no leg in the window", !outside.pending && outside.products === 0 && outside.total === 0, JSON.stringify(outside));
+
+// A result priced for one product never shows under another (the page keeps it keyed).
+const priced = { key: "ARG23SP58 SERIES I", value: 811 };
+check(
+  "a result priced for one product is not shown after switching to another",
+  forKey(priced, "ARG22SP120 - SERIES III") === null && forKey(priced, "ARG23SP58 SERIES I") === 811 && forKey(null, "") === null,
+);
+
+// A book quote at or below zero has no rate: the IRR is "-", not 0%.
+check(
+  "no IRR for a value at or below zero, shown as -",
+  rateZeroCoupon(2, 125_000, -238_282) === null &&
+    rateZeroCoupon(2, -238_282, 250_000) === null &&
+    rateZeroCoupon(0, 125_000, 250_000) === null &&
+    formatPct(rateZeroCoupon(2, 125_000, -238_282)) === "-" &&
+    Math.abs((rateZeroCoupon(1, 100, 110) ?? Number.NaN) - 0.1) < 1e-12,
+);
+
+// Active Management reads the same null: Client, Book and Current IRR blank on the allotment day,
+// "-" on screen, and a scenario change against a blank rate is blank, never NaN or a 0 rate.
+{
+  const product = productSeed as ProductMaster;
+  const surface = normalizeVolSurface(volSeed as VolSurface);
+  const day0 = computeUnwind({
+    product,
+    surface,
+    inputs: { debentures: 800, unwindDate: product.allotmentDate.slice(0, 10), spot: 17800, bidAskSpread: 0 },
+  });
+  const later = computeUnwind({
+    product,
+    surface,
+    inputs: { debentures: 800, unwindDate: "2026-11-20", spot: 23_053.1, nifty: 23_053.1, underlying: "Nifty", bidAskSpread: 0 },
+  });
+  const cell = (r: typeof day0) => ({
+    k: 0,
+    shift: 0,
+    level: r.spot,
+    unwindQuoteRs: r.unwindQuoteRs,
+    unwindQuotePct: r.unwindQuotePct,
+    bookUnwindPerDebentureRs: r.masterEconomics.unwindQuoteRs,
+    premiumOutflowRs: r.masterEconomics.premiumOutflowRs,
+    unwindValueRs: r.masterEconomics.unwindValueRs,
+    exitValueRs: 0,
+    irr: irrSet(r, product),
+    expectedDifferenceRs: null,
+  });
+  const irr = irrSet(day0, product);
+  const change = scenarioChange(cell(later), cell(day0));
+  check(
+    "Active Management IRRs are null, not NaN or 0, when there is no rate",
+    irr.clientIRR === null &&
+      irr.bookIRR === null &&
+      irr.currentIrr === null &&
+      irr.productIRR != null &&
+      formatPct(irr.currentIrr) === "-" &&
+      change.clientIRR === null &&
+      change.currentIrr === null,
+    JSON.stringify({ clientIRR: irr.clientIRR, bookIRR: irr.bookIRR, currentIrr: irr.currentIrr, change: change.clientIRR }),
+  );
+}
+
+// Days before maturity the residual rate explodes; it is capped at Product IRR (Active Management's rule).
+{
+  const product = productSeed as ProductMaster;
+  const surface = normalizeVolSurface(volSeed as VolSurface);
+  const maturity = parseISODate(product.allotmentDate);
+  maturity.setUTCDate(maturity.getUTCDate() + product.tenorDays - 10);
+  const unwindDate = maturity.toISOString().slice(0, 10);
+  const expirySpots = Object.fromEntries(product.legs.map((leg) => [String(leg.expiry).slice(0, 10), 23_053.1]));
+  const late = computeUnwind({
+    product,
+    surface,
+    inputs: { debentures: 800, unwindDate, spot: 23_053.1, nifty: 23_053.1, underlying: "Nifty", bidAskSpread: 0, expirySpots },
+  });
+  check(
+    "residual IRR ten days before maturity is capped at product IRR",
+    late.residualIRR != null && late.productIRR != null && late.residualIRR <= late.productIRR + 1e-12,
+    `residual ${late.residualIRR} product ${late.productIRR}`,
+  );
+}
+
+// No Required Quantity: the whole issue holds |Spreads| × Mobilization ÷ Level ÷ COUNTIFS, the master's
+// own rule, so 961 with its quantities removed reproduces them.
+{
+  const product = productSeed as ProductMaster;
+  const stripped: ProductMaster = { ...product, legs: product.legs.map((leg) => ({ ...leg, reqQuantity: undefined })) };
+  const surface = normalizeVolSurface(volSeed as VolSurface);
+  const inputs = { debentures: 800, unwindDate: "2026-11-20", spot: 23_053.1, nifty: 23_053.1, underlying: "Nifty" as const, bidAskSpread: 0 };
+  const withQty = computeUnwind({ product, surface, inputs });
+  const withoutQty = computeUnwind({ product: stripped, surface, inputs });
+  const worst = Math.max(
+    ...withQty.optionRows.map((row, i) => Math.abs(row.issueQuantity - withoutQty.optionRows[i]!.issueQuantity) / Math.abs(row.issueQuantity)),
+  );
+  const holding = withoutQty.optionRows.every((row) => Math.abs(row.quantity - row.issueQuantity * (800 / (product.mobilization / product.faceValue))) < 1e-6);
+  check("no Required Quantity: whole-issue quantity follows the spreads rule and the holding scales from it", worst < 1e-9 && holding, `worst ${worst}`);
+}
 
 console.log(failures ? `\n${failures} edge case checks FAILED` : "\nEdge case checks PASSED");
 if (failures) process.exit(1);

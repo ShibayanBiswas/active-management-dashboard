@@ -17,12 +17,13 @@ import {
   underlyingFromProductName,
 } from "@/lib/utils";
 
-/** Implied annual rate that grows pv to fv over nperYears (zero-coupon). */
-export function rateZeroCoupon(nperYears: number, pv: number, fv: number): number {
-  if (nperYears <= 0 || pv === 0) return 0;
-  const ratio = fv / pv;
-  if (ratio <= 0) return 0;
-  return Math.pow(ratio, 1 / nperYears) - 1;
+/**
+ * Implied annual rate that grows pv to fv over nperYears (zero-coupon). Null when there is no
+ * rate: no time, or a start or end value at or below zero (a negative book quote). The desk shows "-".
+ */
+export function rateZeroCoupon(nperYears: number, pv: number, fv: number): number | null {
+  if (!(nperYears > 0) || !(pv > 0) || !(fv > 0)) return null;
+  return Math.pow(fv / pv, 1 / nperYears) - 1;
 }
 
 function flipSide(side: string): string {
@@ -164,17 +165,19 @@ export function computeUnwind(args: {
     // Display quantity tracks Required Quantity on the Product Master, scaled to the
     // typed holding. Same strike / spreads / side therefore share one quantity across
     // expiries — the input book split of /4, not the old per-leg qtyDivisor path.
-    let quantity: number;
-    if (reqQty !== 0 && totalDebs > 0) {
-      quantity = reqQty * (dens / totalDebs);
+    // Whole-issue quantity for the whole-book economics: Required Quantity itself. Without one, the
+    // master's own rule: |Spreads| × Mobilization ÷ Level, split across the spread group's expiries
+    // (COUNTIFS on Options + Strike + Spreads). The holding's quantity scales from it.
+    let issueQuantity: number;
+    if (reqQty !== 0) {
+      issueQuantity = reqQty;
     } else {
       const level = resolveContingentLevel(product);
-      const divisor = Math.max(leg.qtyDivisor ?? 1, 1);
-      const baseAbs = Math.round(((spreadsSize * dens * face) / level) * 100) / 100 / divisor;
-      quantity = original.toLowerCase() === "sell" ? -baseAbs : baseAbs;
+      const count = groupCounts.get(groupKey(String(leg.optionType), leg.strike, leg.spreads)) ?? 1;
+      const issueAbs = (spreadsSize * product.mobilization) / level / count;
+      issueQuantity = original.toLowerCase() === "sell" ? -issueAbs : issueAbs;
     }
-    // Whole-issue quantity for the whole-book economics: Required Quantity itself.
-    const issueQuantity = reqQty !== 0 ? reqQty : dens > 0 ? quantity * (totalDebs / dens) : 0;
+    const quantity = totalDebs > 0 ? issueQuantity * (dens / totalDebs) : 0;
 
     // Live: Unwind Buy → Pricer Buy Price, Unwind Sell → Pricer Sell Price.
     // Expired: the same in-the-money price for Unwind Buy and Unwind Sell.
@@ -273,7 +276,13 @@ export function computeUnwind(args: {
 
   const productIRR = rateZeroCoupon(tenor / 365, face, face * (1 + product.coupon));
   const clientIRR = rateZeroCoupon(invested / 365, face, unwindQuoteRs);
-  const residualIRR = rateZeroCoupon(residual / 365, unwindQuoteRs, face * (1 + product.coupon));
+  // Residual IRR never exceeds Product IRR: Active Management's capIrr on Max IRR, the workbook's
+  // IF(irr > cap, cap, irr). Max IRR is Product IRR; there is no cap without a coupon or a tenor.
+  const residualRate = rateZeroCoupon(residual / 365, unwindQuoteRs, face * (1 + product.coupon));
+  const residualIRR =
+    residualRate != null && productIRR != null && product.coupon > 0 && tenor > 0
+      ? Math.min(residualRate, productIRR)
+      : residualRate;
 
   return {
     productName: product.productName,

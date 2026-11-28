@@ -105,8 +105,8 @@ export type ScenarioCell = {
     premiumOutflowRs: number;
     unwindValueRs: number;
     exitValueRs: number;
-    clientIRR: number;
-    residualIRR: number;
+    clientIRR: number | null;
+    residualIRR: number | null;
     currentIrr: number | null;
     expectedDifferenceRs: number | null;
   };
@@ -158,8 +158,8 @@ export function scenarioChange(c: Omit<ScenarioCell, "change">, b: Omit<Scenario
     premiumOutflowRs: roundDeskMoney(c.premiumOutflowRs - b.premiumOutflowRs),
     unwindValueRs: roundDeskMoney(c.unwindValueRs - b.unwindValueRs),
     exitValueRs: roundDeskMoney(c.exitValueRs - b.exitValueRs),
-    clientIRR: c.irr.clientIRR - b.irr.clientIRR,
-    residualIRR: c.irr.residualIRR - b.irr.residualIRR,
+    clientIRR: diff(c.irr.clientIRR, b.irr.clientIRR),
+    residualIRR: diff(c.irr.residualIRR, b.irr.residualIRR),
     currentIrr: diff(c.irr.currentIrr, b.irr.currentIrr),
     expectedDifferenceRs: rupees(c.expectedDifferenceRs, b.expectedDifferenceRs),
   };

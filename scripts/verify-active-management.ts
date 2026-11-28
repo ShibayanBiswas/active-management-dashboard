@@ -452,7 +452,9 @@ const sample = [
     "Sensex +3,000 reprices at that Sensex level and raises the quote",
     amSx.assumedLevel === SENSEX + 3000 &&
       upSx.unwindQuoteRs > pricedOf(sx).result.unwindQuoteRs &&
-      upSx.irr.clientIRR > pricedOf(sx).result.clientIRR &&
+      upSx.irr.clientIRR != null &&
+      pricedOf(sx).result.clientIRR != null &&
+      upSx.irr.clientIRR > pricedOf(sx).result.clientIRR! &&
       unwindAtLevel({ product: sx, surface, base: pricedOf(sx).inputs, level: SENSEX + 3000 }).spot === SENSEX + 3000,
     `${pricedOf(sx).result.unwindQuoteRs.toFixed(2)} → ${upSx.unwindQuoteRs.toFixed(2)}`,
   );
@@ -687,7 +689,8 @@ function quoteBasis(p: ProductMaster, closes: (day: string) => number): UnwindIn
     const irr = irrSet(result, p);
     const bookIrr = rateZeroCoupon(result.investedTenorDays / 365, p.faceValue, value.bookQuoteRs);
     const cap = maxIrr(p);
-    const want = result.investedTenorDays > 0 && value.bookQuoteRs > 0 ? (cap == null ? bookIrr : Math.min(bookIrr, cap)) : null;
+    const want =
+      result.investedTenorDays > 0 && value.bookQuoteRs > 0 && bookIrr != null ? (cap == null ? bookIrr : Math.min(bookIrr, cap)) : null;
     if (irr.bookIRR === bookIrr && irr.currentIrr === want) rates += 1;
   }
   check(

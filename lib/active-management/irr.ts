@@ -5,8 +5,8 @@ import type { ProductMaster, UnwindResult } from "@/lib/types";
 /**
  * Max IRR = (1 + Coupon)^(365 / Tenor Days) − 1 (workbook Calculator!BG).
  * Identical to Unwinding's productIRR = rateZeroCoupon(tenor/365, face, face × (1 + coupon)),
- * which is face-free. Null (no cap) when tenor ≤ 0 or coupon ≤ 0: rateZeroCoupon would return 0
- * and capping every IRR at 0% is a data gap, not a result (12 live products carry coupon 0).
+ * which is face-free. Null (no cap) when tenor ≤ 0 or coupon ≤ 0: a 0% cap on every IRR would be
+ * a data gap, not a result (live products with coupon 0).
  */
 export function maxIrr(product: Pick<ProductMaster, "coupon" | "tenorDays">): number | null {
   if (!(product.tenorDays > 0) || !(product.coupon > 0)) return null;
@@ -20,21 +20,22 @@ export function capIrr(irr: number | null, cap: number | null): number | null {
 }
 
 export type IrrFlags = {
-  /** Invested tenor 0 (valuation on/before allotment): rateZeroCoupon returned its 0 guard. */
+  /** Invested tenor 0 (valuation on/before allotment): rateZeroCoupon returned no rate (null). */
   noInvestedTenor: boolean;
-  /** Book quote (Exit Value ÷ debentures) ≤ 0: rateZeroCoupon returned 0, not a real rate. */
+  /** Book quote (Exit Value ÷ debentures) ≤ 0: rateZeroCoupon returned no rate (null). */
   nonPositiveQuote: boolean;
   /** Coupon ≤ 0 or tenor ≤ 0: Max IRR blank, Current IRR uncapped. */
   noCap: boolean;
 };
 
+/** Every rate is null when there is none (rateZeroCoupon), shown as "-" and never summed as 0. */
 export type IrrSet = {
-  productIRR: number;
+  productIRR: number | null;
   /** Unwinding's Client IRR on the headline quote (mid marks), as the Unwinding page shows it. */
-  clientIRR: number;
-  residualIRR: number;
+  clientIRR: number | null;
+  residualIRR: number | null;
   /** Workbook U: rateZeroCoupon(invested days, face, book quote) with the book quote from bookValue (side marks plus AZ). */
-  bookIRR: number;
+  bookIRR: number | null;
   maxIrr: number | null;
   /** min(Book IRR, Max IRR) — workbook "Curr IRR" (Summary!G = MIN(Calculator U, BG)). */
   currentIrr: number | null;

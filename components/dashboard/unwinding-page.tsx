@@ -36,6 +36,8 @@ import { computeUnwind } from "@/lib/engine/unwind";
 import { productKey } from "@/lib/multi/product-key";
 import type { OptionTableRow, UnwindResult } from "@/lib/types";
 import {
+  forKey,
+  type Keyed,
   capAtProductIrr,
   computeGroupedRowSpans,
   deskBlank,
@@ -115,9 +117,12 @@ function toOptionDisplayRow(r: OptionTableRow): string[] {
 export function UnwindingPage() {
   const { inputs, product, surface, refresh } = useDataset();
   const { quotes, deskLevels } = useMultiQuotes();
-  const [result, setResult] = useState<UnwindResult | null>(null);
   /** What `result` was priced on, expiry closes included — the Active Management tabs reuse it. */
-  const [basis, setBasis] = useState<UnwindBasis | null>(null);
+  const [entry, setEntry] = useState<Keyed<UnwindBasis> | null>(null);
+  // A result shows only for the product it was priced for (exports and the tabs read it too).
+  const productId = product ? productKey(product) : "";
+  const basis = forKey(entry, productId);
+  const result = basis?.result ?? null;
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("quotes");
   const [computing, setComputing] = useState(false);
@@ -197,14 +202,13 @@ export function UnwindingPage() {
 
   useEffect(() => {
     if (!product || !surface || pricingSpot == null || !inputs.debentures) {
-      setResult(null);
-      setBasis(null);
+      setEntry(null);
       setComputing(false);
       return;
     }
 
     let cancelled = false;
-    // Cold start only — keep prior marks visible while quietly repricing (no flicker).
+    // Cold start or a new product — keep the same product's prior marks while quietly repricing.
     if (resultRef.current == null) setComputing(true);
     setError(null);
 
@@ -241,14 +245,12 @@ export function UnwindingPage() {
           inputs: pricedInputs,
         });
         if (!cancelled) {
-          setResult(next);
-          setBasis({ product, surface, inputs: pricedInputs, result: next });
+          setEntry({ key: productKey(product), value: { product, surface, inputs: pricedInputs, result: next } });
           setComputing(false);
         }
       } catch (e) {
         if (!cancelled) {
-          setResult(null);
-          setBasis(null);
+          setEntry(null);
           setError(e instanceof Error ? e.message : "Unwind failed");
           setComputing(false);
         }

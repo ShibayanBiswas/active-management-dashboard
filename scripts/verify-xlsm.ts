@@ -11,8 +11,8 @@ import raw from "../lib/data/xlsm-parity.json";
 import productSeed from "../lib/data/product-master-seed.json";
 
 let failures = 0;
-function assertClose(label: string, actual: number, expected: number, tol: number) {
-  const ok = Number.isFinite(actual) && Math.abs(actual - expected) <= tol;
+function assertClose(label: string, actual: number | null, expected: number, tol: number) {
+  const ok = actual != null && Number.isFinite(actual) && Math.abs(actual - expected) <= tol;
   console.log(`${ok ? "PASS" : "FAIL"} ${label}: actual=${actual} expected=${expected} tol=${tol}`);
   if (!ok) failures += 1;
 }

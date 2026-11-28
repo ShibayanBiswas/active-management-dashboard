@@ -7,8 +7,8 @@ import volSeed from "../lib/data/vol-surface-golden-sep-2026.json";
 // September 2026 golden surface: the parity locks stay on it when the monthly seed moves on.
 import { computeRowSpans, parseISODate } from "../lib/utils";
 
-function assertClose(label: string, actual: number, expected: number, tol: number) {
-  const ok = Math.abs(actual - expected) <= tol;
+function assertClose(label: string, actual: number | null, expected: number, tol: number) {
+  const ok = actual != null && Math.abs(actual - expected) <= tol;
   const status = ok ? "PASS" : "FAIL";
   console.log(`${status} ${label}: actual=${actual} expected=${expected} tol=${tol}`);
   if (!ok) process.exitCode = 1;

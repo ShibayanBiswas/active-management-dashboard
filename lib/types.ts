@@ -169,9 +169,10 @@ export type UnwindResult = {
 
   unwindQuotePct: number;
   unwindQuoteRs: number;
-  productIRR: number;
-  clientIRR: number;
-  residualIRR: number;
+  /** Null when there is no rate (rateZeroCoupon), shown as "-". */
+  productIRR: number | null;
+  clientIRR: number | null;
+  residualIRR: number | null;
 
   totalDebs: number;
   amountWithNbfc: number;

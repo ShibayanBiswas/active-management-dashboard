@@ -189,8 +189,8 @@ const inBook = (leg: OptionLeg, qtyDriven: boolean) =>
         cash +
         (p.excel.azInK ? az : 0);
       const u = rateZeroCoupon(result.investedTenorDays / 365, product.faceValue, value / result.totalDebs);
-      if (Math.abs(u - p.excel.U) <= 1e-4) uOk += 1;
-      else uMiss.push(`${p.row} ${p.name} ${(u * 100).toFixed(4)}% vs ${(p.excel.U * 100).toFixed(4)}%`);
+      if (u != null && Math.abs(u - p.excel.U) <= 1e-4) uOk += 1;
+      else uMiss.push(`${p.row} ${p.name} ${u == null ? "-" : `${(u * 100).toFixed(4)}%`} vs ${(p.excel.U * 100).toFixed(4)}%`);
     }
   }
   check("side vol (surface ± Bid Ask s) equals Px. Comput K", sideLegs === 3043 && sideOk === sideLegs, `${sideOk} of ${sideLegs} live legs`);

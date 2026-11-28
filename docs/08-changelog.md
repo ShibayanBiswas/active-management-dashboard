@@ -4,6 +4,43 @@ Newest first. Each entry lists what changed, why, and where. Historical notes ar
 they were written on that day (a later entry may restyle something an earlier entry
 introduced).
 
+## 2026-11-28 — The multi book follows Unwinding Calculator 02b3724: reconciled with the Primary register
+
+**Book.** `lib/data/multi-products-seed.json` is the Unwinding Calculator's, byte for byte: 2,505 / 79,190 →
+**2,532 products / 78,990 legs**, 2,529 carrying an `isin`, SD Codes kept.
+- The eight Main Masters were matched to the Primary register. 28 blocks moved whole to the 27 series codes they had been
+  copied onto (1624, 945, Sensex Accelerator 141 among them). Duplicate listings were settled by register match, and
+  the register now sets coupons and dates. The rules are in the Unwinding Calculator's doc 11.
+- No option leg is edited: `npm run verify:master-legs` reports 78,990 legs and 0 differences against the masters' cells.
+- `toPlainProduct` keeps `isin`. The collate's reconcile hook (`parseProductMasterBook(..., { reconcileRows })`),
+  `scripts/reconcile-primary.ts`, `scripts/main-master-files.ts` and the collate report are ported, so a future
+  `collate:multi` reproduces the seed. The collate takes `--no-persist` and `--no-reconcile`.
+- `bake:am-targets` re-run: 2,106 → 2,127 Actual Targets. 22 of the 27 split-out codes now carry a Product Master
+  target. 1627, 1654, Sensex 49, Gearing Sensex 23 and Sensex 142 fall back to the top Sell Put strike. Nifty
+  Accelerator 578 is now its phase-1 listing, whose register row has no Target Nifty.
+- The multi sample (`public/samples/Product_Master_Input_Multiple_Products.xlsx`) is the Unwinding Calculator's rebuild.
+
+**Engine and pages:**
+- **Keyed result.** The Unwinding page shows a result, its Active Management tabs and its exports only for the product it
+  was priced for (`forKey`).
+- **No rate is "-".** `rateZeroCoupon` returns null with no time or a start or end value at or below zero.
+  - Product, Client, Residual, Book, Current and Expected IRR are `number | null`.
+  - Null shows "-" on screen and in exports, and a scenario change against a null rate is null.
+- **Residual IRR cap.** The engine caps Residual IRR at Product IRR.
+- **No-Required-Quantity fallback.** Whole-issue quantity is ±|Spreads| × Mobilization ÷ Level ÷ COUNTIFS, and the holding
+  scales from it. No seed leg lacks a Required Quantity, so no figure moves.
+
+On 28-Nov-2026 (Nifty 25,607.20, Sensex 83,339.26, the same expiry closes on both sides), Ongoing tab, All Products:
+
+| Card | Before | After |
+|---|---|---|
+| Products shown | 2,149 | 2,175 |
+| Total Mobilization | ₹2,39,65,32,86,777.00 | ₹2,42,93,02,71,777.00 |
+| Total Exit Value | ₹2,39,88,21,83,478.68 | ₹2,42,28,77,00,657.39 |
+| Premium Outflow, 30-Sep-2025 to 28-Nov-2026 | ₹−4,92,21,63,473.05 (468 products) | ₹−4,91,87,79,901.44 (472 products) |
+
+Every card moves because of the book alone.
+
 ## 2026-11-21 — Engine follows Unwinding Calculator 7406a34: whole-issue book, side marks in the headline, residual margin
 
 `computeUnwind` and `OptionTableRow` take the Unwinding Calculator's `7406a34` changes:

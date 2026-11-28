@@ -399,3 +399,14 @@ export function expandWindowToGroupBounds(
   }
   return { start: s, end: e };
 }
+
+/** A computed value tagged with the product key it was computed for. */
+export type Keyed<T> = { key: string; value: T };
+
+/**
+ * The value while it belongs to `key`, else null. After a product switch the page shows nothing,
+ * and its exports stay off, until the new product's own value lands.
+ */
+export function forKey<T>(entry: Keyed<T> | null, key: string): T | null {
+  return entry != null && entry.key === key ? entry.value : null;
+}

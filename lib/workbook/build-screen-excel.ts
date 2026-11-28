@@ -74,9 +74,9 @@ function quoteRows(result: UnwindResult): KV {
   return [
     ["Unwind Quote Percent", result.unwindQuotePct],
     ["Unwind Quote Amount", result.unwindQuoteRs],
-    ["Product Internal Rate of Return", result.productIRR],
-    ["Client Internal Rate of Return", capAtProductIrr(result.clientIRR, result.productIRR)],
-    ["Residual Internal Rate of Return", capAtProductIrr(result.residualIRR, result.productIRR)],
+    ["Product Internal Rate of Return", result.productIRR ?? "-"],
+    ["Client Internal Rate of Return", capAtProductIrr(result.clientIRR, result.productIRR) ?? "-"],
+    ["Residual Internal Rate of Return", capAtProductIrr(result.residualIRR, result.productIRR) ?? "-"],
   ];
 }
 
