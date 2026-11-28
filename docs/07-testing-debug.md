@@ -33,6 +33,8 @@ npm run verify:alignment # multi spans keep Reported Inbuilt aligned
 npm run verify:embed     # SP Workstation postMessage navigation contract (active-management:navigate)
 npm run verify:mongo     # Atlas connectivity + URI sanitiser (needs MONGODB_URI)
 npm run verify:master-legs  # every seed leg against its cells in the eight Main Masters (reads Downloads)
+npm run backup:multi     # read-only export of active_management.multi_products to ../atlas-backups
+npm run seed:multi       # write only the multi book and its book-meta to Atlas, then count
 npm run verify           # typecheck + every verify:* suite above except desk and mongo
 npm run dev              # http://localhost:3006
 npm run build            # production build — stop dev first

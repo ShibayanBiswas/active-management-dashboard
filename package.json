@@ -40,7 +40,9 @@
     "ensure:repeated-sample": "npx tsx scripts/ensure-repeated-sample.ts",
     "verify:alignment": "npx tsx scripts/audit-desk-book-alignment.ts",
     "verify:mongo": "npx tsx scripts/test-mongo.ts",
-    "verify:master-legs": "npx tsx scripts/verify-master-legs.ts"
+    "verify:master-legs": "npx tsx scripts/verify-master-legs.ts",
+    "backup:multi": "npx tsx scripts/backup-multi-products.ts",
+    "seed:multi": "npx tsx scripts/seed-multi-mongo.ts"
   },
   "dependencies": {
     "clsx": "2.1.1",
