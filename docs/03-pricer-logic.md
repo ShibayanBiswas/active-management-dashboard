@@ -367,7 +367,8 @@ Replay the same inputs on the XLSM MarketData grid (`npm run verify:xlsm`) and t
 returns vol **16.065484933208093 percent**, price **944.33**, delta **−0.2635** — matching
 the Pricer sheet of `Unwinding Calculator (New) Mar 2022 (Apr'24-Mar'25) - Sample.xlsm`
 to a few paise. The rows below are the September golden file; the live desk prices on the November seed. An open desk
-carries the latest grid under the current month and replaces the 100% anchors with that month's Yahoo close.
+carries the latest grid under the current month with its own 100% anchors; only a surface without them takes
+that month's Yahoo close on or before the 1st ([05](05-mongodb-and-seed.md#reference-nifty-and-sensex-prices)).
 
 ## Golden rows
 

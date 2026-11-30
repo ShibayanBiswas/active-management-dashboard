@@ -18,7 +18,13 @@ import { AppPage, Panel, SectionTitle, SpecRail } from "@/components/layout/app-
 import { HorizontalBand, HorizontalRail } from "@/components/layout/horizontal-rail";
 import { useDataset } from "@/lib/context/dataset-provider";
 import { useMultiDesk } from "@/lib/context/multi-desk-provider";
-import { referenceSensexPrice, referenceUnderlyingPrice, INDEX_STRIKE_PRICE_DECIMALS } from "@/lib/engine/vol-surface";
+import {
+  referencePriceSourceText,
+  referenceSensexPrice,
+  referenceUnderlyingPrice,
+  withSourceText,
+  INDEX_STRIKE_PRICE_DECIMALS,
+} from "@/lib/engine/vol-surface";
 import { uniqueProductsByIsin } from "@/lib/multi/product-key";
 import { formatNumber } from "@/lib/utils";
 import { volSurfaceSampleFileName } from "@/lib/workbook/upload-schema";
@@ -43,14 +49,20 @@ export function MultiHomePage() {
       label: "Reference Nifty Price",
       value:
         surface && referenceUnderlyingPrice(surface) > 0
-          ? `₹ ${formatNumber(referenceUnderlyingPrice(surface), INDEX_STRIKE_PRICE_DECIMALS)}`
+          ? withSourceText(
+              `₹ ${formatNumber(referenceUnderlyingPrice(surface), INDEX_STRIKE_PRICE_DECIMALS)}`,
+              referencePriceSourceText(surface, "Nifty"),
+            )
           : "—",
     },
     {
       label: "Reference Sensex Price",
       value:
         surface && referenceSensexPrice(surface) > 0
-          ? `₹ ${formatNumber(referenceSensexPrice(surface), INDEX_STRIKE_PRICE_DECIMALS)}`
+          ? withSourceText(
+              `₹ ${formatNumber(referenceSensexPrice(surface), INDEX_STRIKE_PRICE_DECIMALS)}`,
+              referencePriceSourceText(surface, "Sensex"),
+            )
           : "—",
     },
     { label: "Products Loaded", value: String(uniqueCount) },

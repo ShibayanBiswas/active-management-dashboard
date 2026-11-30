@@ -101,8 +101,10 @@ Viewing is public. There is no login. Every upload and every desk Save asks for 
 Key (the Hedging Sheet's key, set on the server as `DESK_WRITE_KEY`); it is kept in memory
 until the page reloads. Without `DESK_WRITE_KEY` on the server nothing can be saved.
 Header shortcuts and `/upload` accept the sample Excel layout. The Reference Nifty and
-Sensex Prices shown are always the Yahoo closes on or before the 1st of the current month,
-whatever the uploaded file lists. Expiry rows and strike percents on the Volatility Surface may
+Sensex Prices shown are the ones the desk marked the surface at, from the uploaded file or the
+Surface Parameters editor, also while that grid carries into a later month. Only a surface
+without one shows the Yahoo close on or before the 1st of the month, and each price is labelled
+From The Surface or with that Yahoo close and its date. Expiry rows and strike percents on the Volatility Surface may
 change; the Product Master keeps the same 28 column labels. A popup reports success or the
 format errors. A valid upload replaces Home and both calculators.
 

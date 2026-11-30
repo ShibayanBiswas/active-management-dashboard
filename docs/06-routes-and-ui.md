@@ -78,7 +78,8 @@ Intel hero and Desk Modules, plus the live **Product Book** (`MultiProductTable`
 
 1. Intel hero — title **Multiple Product Desk**, live badges (ongoing product count, surface label).
 2. **Desk Snapshot** — four `SpecRail` cards only: Volatility Surface, **Reference Nifty
-   Price**, **Reference Sensex Price**, **Products Loaded**. **Products Loaded** is the
+   Price**, **Reference Sensex Price** (each with its source: From The Surface, or the Yahoo
+   close on or before the 1st when the surface has none), **Products Loaded**. **Products Loaded** is the
    ongoing book: unique Product Code and **Maturity Date** on or after the Asia/Kolkata
    as-of. As of 2026-10-17 that is **2,207**. The full unique book is **2,532**; expired
    names appear only under Desk Book → Expired. The count is recomputed on each load and
@@ -117,7 +118,7 @@ Intel hero and Desk Modules, plus the live **Product Book** (`MultiProductTable`
 |-----|----------|
 | Product Master | Excel/upload keeps all **28** Main Master columns. The web desk shows **27** (`DESK_MASTER_HEADERS` — Contingent Level hidden because it equals Initial Underlying Level). The multi desk keeps a fixed row height so horizontal and vertical scroll stay aligned, and a repeated value is merged down that product. Product Master has **Ongoing**, **Observation in 3 Month**, **Observation in 2 Month**, and **Observation in 1 Month** tabs. The desk first drops products whose **Maturity Date** is before as-of. Ongoing is every remaining live-maturity product. The 1 / 2 / 3 Month tabs keep products that still have a 2nd / 3rd / 4th remaining unique Option Expiry Date after as-of. They do **not** drop Option Expiry Date rows — every remaining expiry for a product stays on the table. **Refresh** reloads the server book. Sticky Sr. No. / Product Name use **opaque** fills so horizontal scroll never bleeds through long names. |
 | Volatility Surface | Strike Change (Deep · ₹500 then uploaded percents), then **Nifty Strikes**, **Sensex Strikes**, then **Expiry Date**, then one row per expiry. **Edit Volatility Surface** can change cells, add or remove expiry rows, and add or remove strike-percent columns. Deep stays ₹500. Save writes a plain surface (no Mongo `_id`) and Unwinding plus Pricer reprice from that book. Dates use `formatDeskDateFull`. Vols to two decimals, one cell per vol (repeated values down a column are not merged). Sticky first column. Dual scroll so nothing is clipped. |
-| Surface Parameters | Sheet two: Surface Month, Expiries Tracked, Strike Columns, **Reference Nifty Price**, **Reference Sensex Price**, Volatility Bump, Forward Sell Rate, Deep Strike as SpecRail cards plus a full-width Parameter / Value table. Both reference prices, Volatility Bump and Forward Sell Rate are editable with the surface. |
+| Surface Parameters | Sheet two: Surface Month, Expiries Tracked, Strike Columns, **Reference Nifty Price**, **Reference Sensex Price**, Volatility Bump, Forward Sell Rate, Deep Strike as SpecRail cards plus a full-width Parameter / Value table. Both reference prices, Volatility Bump and Forward Sell Rate are editable with the surface. A source row under each reference price reads From The Surface, or the Yahoo close on or before the 1st (and its session) when the surface has none; a price typed here is saved as the surface's own. |
 
 #### Product Master header order (exact)
 

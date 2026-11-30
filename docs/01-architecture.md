@@ -129,7 +129,7 @@ Defined in `lib/types.ts`.
 
 | Type | Purpose |
 |------|---------|
-| `VolSurface` | Month key, label, Deep ₹500 (55% vols) plus percent columns, 14 live expiries on the November 2026 seed, `volsPercent` grid, `pricingParams`, `referenceUnderlyingPrice` (Nifty), `referenceSensexPrice` |
+| `VolSurface` | Month key, label, Deep ₹500 (55% vols) plus percent columns, 14 live expiries on the November 2026 seed, `volsPercent` grid, `pricingParams`, `referenceUnderlyingPrice` (Nifty), `referenceSensexPrice`, and the shown-only `referencePriceSource` (From The Surface, or the Yahoo fallback and its date) |
 | `PricingParamPoint` | Date, `volBump`, `fwdSellRate` |
 | `OptionLeg` | Type, strike, spreads, side, expiry, `reqQuantity`, `sdCode`, `prdPrice`, `qtyDivisor` |
 | `ProductMaster` | Facts plus `legs[]` |
@@ -145,7 +145,7 @@ Defined in `lib/types.ts`.
 |--------|-------|------|---------|
 | GET | `/api/market/levels` | Public | Live Nifty and Sensex |
 | GET | `/api/market/index-at-date?date=` | Public | Historical close on or before the date |
-| GET | `/api/multi/dataset` | Public | `{ products, surface, bookProductCount, liveProductCount, asOf }` — live-maturity products only (seed fast-path when Atlas meta matches) |
+| GET | `/api/multi/dataset` | Public | `{ products, surface, bookProductCount, liveProductCount, asOf }` — live-maturity products only (seed fast-path when Atlas meta matches); `surface.referencePriceSource` names each reference price's source |
 | POST | `/api/multi/quotes` | Public | Batched Product Book marks (`keys` required, max 64), including Premium Outflow and per-leg Options Book marks. Optional `products` slice for uploads before Mongo sync. Client falls back locally for missing keys. |
 | POST | `/api/multi/uploads/product-master` | Public | Replace the multiple-product book |
 | POST | `/api/multi/product` | Public | Save one edited multi-desk product |

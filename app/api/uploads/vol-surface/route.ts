@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   const saved = normalizeVolSurface(surface);
   try {
     const persisted = await persistActiveSurface(saved, uploaded.name);
-    // Shown with the month's reference prices, the closes on or before the 1st, as every later load shows it.
+    // Saved with the file's own reference prices; shown as every later load shows it (Yahoo's 1st-of-month close only for one the file lacks).
     return NextResponse.json({ ok: true, surface: await presentSurfaceForDeskMonth(saved), summary: check.summary, persisted });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Desk database write failed";

@@ -4,6 +4,28 @@ Newest first. Each entry lists what changed, why, and where. Historical notes ar
 they were written on that day (a later entry may restyle something an earlier entry
 introduced).
 
+## 2026-11-30 — The surface's own reference prices
+
+The owner's rule of 30 Nov 2026 replaces the 9 Nov rule. In November Nifty rose 13% (23,053.10 on
+30 Oct, about 26,150 on 30 Nov); the desk marks the November surface at 25,300, and anchoring its
+percent columns at 23,053 misread every vol.
+
+- **The surface's own prices first.** Reference Nifty and Sensex are the prices stored with the
+  surface from its upload or the Surface Parameters editor, in its month and when the grid carries
+  into a later month. Only an index the surface has no price for takes the Yahoo close on or before
+  the 1st of the month (`presentSurfaceForDeskMonth`, `withReferencePrices`,
+  `labelSurfaceForDeskMonth`). Yahoo is not asked when the surface has both.
+- **The source is shown.** `/api/multi/dataset` returns `surface.referencePriceSource`: "From The
+  Surface" with no date, or "Yahoo Close On Or Before 1-Nov-2026" with the session the close is from.
+  Home and the Desk Book print it next to each reference price; Surface Parameters has a source row
+  under each.
+- **A fallback is never saved as the surface's own.** The upload saves the file's prices. A Save drops
+  a Yahoo fallback the desk only showed (`withOwnReferencePrices` in `persistActiveSurface`); a
+  price typed in the editor is saved as the desk's mark.
+- `verify:edge`: the carried-surface checks now expect the September grid's own 24,090.85 / 77,264.51
+  instead of the injected anchors, and eight new checks cover the fallback, its label and date, and
+  the save path (250 → 258). Master legs and the product book are unchanged.
+
 ## 2026-11-28 — The multi book follows Unwinding Calculator 02b3724: reconciled with the Primary register
 
 **Book.** `lib/data/multi-products-seed.json` is the Unwinding Calculator's, byte for byte: 2,505 / 79,190 →

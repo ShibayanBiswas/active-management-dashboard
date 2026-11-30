@@ -7,8 +7,9 @@
  * expiry (Excel date, then a vol in percent points per strike). The Deep · ₹500 column
  * takes the 55% vols. Expiries already passed on the IST calendar are dropped.
  * Forward Sell Rate and Volatility Bump carry over from the current seed. The 100% Nifty
- * and Sensex anchors are the Yahoo closes on or before the 1st of the month (the live
- * desk's rule), so a 1st on a weekend takes the last session before it.
+ * and Sensex anchors are the Yahoo closes on or before the 1st of the month (the grid carries
+ * none, and that close is the live desk's fallback for a surface without its own), so a 1st on
+ * a weekend takes the last session before it.
  */
 import fs from "node:fs";
 import path from "node:path";

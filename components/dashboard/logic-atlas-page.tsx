@@ -271,7 +271,7 @@ const MODULES: LogicModule[] = [
         kind: "lookup",
         label: "Vol from the surface",
         description:
-          "Volatility is read from the monthly strike and expiry grid, then the month's vol bump is added.",
+          "Volatility is read from the monthly strike and expiry grid, its percents taken of the reference price the surface was marked at, then the month's vol bump is added.",
       },
       {
         id: "px-fwd",
@@ -567,7 +567,7 @@ const MODULES: LogicModule[] = [
         kind: "input",
         label: "Vol surface",
         description:
-          "The monthly strike and expiry grid, plus the vol bump and Forward Sell Rate. Bid-ask spread stays on the calculator inputs.",
+          "The monthly strike and expiry grid, plus the vol bump and Forward Sell Rate. Bid-ask spread stays on the calculator inputs. The Reference Nifty and Sensex Prices are the ones the desk marked the surface at, from the file or the editor, also when the grid carries into a later month; only a surface without one takes the Yahoo close on or before the 1st, and the desk labels which it shows.",
       },
       {
         id: "in-mst",

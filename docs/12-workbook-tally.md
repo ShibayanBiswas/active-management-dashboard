@@ -59,5 +59,5 @@ as pending. The app is right on these.
 ## Where the app and the workbook still differ
 
 - **Master data:** 140 of 288 seed products carry different leg expiries, leg counts or facts from the workbook's own legs. For example, the seed uses observation dates as leg expiries, and its duplicate leg blocks are halved.
-- **The default surface:** the desk anchors on the close on or before the 1st of the month (November 2026: 23,053.10), with a 6.60% forward.
+- **The default surface:** the seed surface is marked at the close on or before the 1st of the month (November 2026: 23,053.10), with a 6.60% forward. The live desk anchors on the reference prices stored with the surface, and takes that close only when the surface has none.
 - **Not built:** the workbook's per-leg ladder prices, and ladder levels +1,100 to +1,400.

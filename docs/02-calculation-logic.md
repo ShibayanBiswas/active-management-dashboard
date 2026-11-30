@@ -521,8 +521,9 @@ The XLSM Pricer prices only **10 of 24 legs** and leaves fourteen deep out-of-th
 legs at a zero unwind price. This engine marks every leg. On that file’s own MarketData
 grid the ten commonly priced legs match to a few paise (`npm run verify:xlsm`). The extra
 0.21 percentage points are the fourteen OTM marks. The 684.61 lock uses the September
-seed file as stored. An open desk carries that grid under the current month and replaces
-the 100% anchors with that month's Yahoo close. The stored golden quote is **147.178 percent**.
+seed file as stored. An open desk carries that grid under the current month with its own
+100% anchors; only a surface without them takes that month's Yahoo close on or before the 1st
+([05](05-mongodb-and-seed.md#reference-nifty-and-sensex-prices)). The stored golden quote is **147.178 percent**.
 
 Calculator sheet quantity still divides some quarterly legs by 3. The Options Book shows
 Required Quantity scaled by typed holding / issued, so every expiry in a strike group

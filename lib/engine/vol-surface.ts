@@ -1,5 +1,5 @@
-import type { PricingParamPoint, UnderlyingIndex, VolSurface } from "@/lib/types";
-import { deskTodayISO, parseISODate } from "@/lib/utils";
+import type { PricingParamPoint, ReferencePriceSource, UnderlyingIndex, VolSurface } from "@/lib/types";
+import { deskTodayISO, formatDeskDateFull, parseISODate } from "@/lib/utils";
 
 import volSeed from "@/lib/data/vol-surface-seed.json";
 
@@ -61,26 +61,91 @@ export function surfaceMonthLabel(monthKey: string): string {
   return `${monthName} ${year} Volatility Surface`;
 }
 
+/** Yahoo Nifty / Sensex closes on or before the 1st of a month, and the session they are from. */
+export type MonthAnchors = { nifty?: number | null; sensex?: number | null; priceAsOfDate?: string | null };
+
+/** A reference price the desk marked the surface at, from its upload or the editor. */
+export const REFERENCE_FROM_SURFACE: ReferencePriceSource = {
+  source: "surface",
+  label: "From The Surface",
+  priceAsOfDate: null,
+};
+
+/**
+ * Only the reference prices the desk marked the surface at. A Yahoo fallback the desk showed is
+ * dropped, with the shown-only source, so it is never saved as the surface's own price.
+ */
+export function withOwnReferencePrices(surface: VolSurface): VolSurface {
+  const { referencePriceSource: shown, ...rest } = surface;
+  return {
+    ...rest,
+    referenceUnderlyingPrice: shown?.nifty?.source === "yahoo" ? undefined : surface.referenceUnderlyingPrice,
+    referenceSensexPrice: shown?.sensex?.source === "yahoo" ? undefined : surface.referenceSensexPrice,
+  };
+}
+
+/**
+ * The owner's rule of 30 Nov 2026: the reference prices stored with the surface (upload or editor)
+ * stay, in its own month and when carried into a later one. Only an index the surface has no price
+ * for takes `anchors`, the Yahoo close on or before the 1st of `monthKey`. Each shown price says
+ * which it is.
+ */
+export function withReferencePrices(
+  surface: VolSurface,
+  monthKey: string,
+  anchors?: MonthAnchors | null,
+): VolSurface {
+  const own = withOwnReferencePrices(surface);
+  const fallback: ReferencePriceSource = {
+    source: "yahoo",
+    label: `Yahoo Close On Or Before ${formatDeskDateFull(`${monthKey}-01`)}`,
+    priceAsOfDate: anchors?.priceAsOfDate ?? null,
+  };
+  const pick = (mine: unknown, close: unknown): { price?: number; from?: ReferencePriceSource } => {
+    if (isPositiveRef(Number(mine))) return { price: Number(mine), from: REFERENCE_FROM_SURFACE };
+    if (isPositiveRef(Number(close))) return { price: Number(close), from: fallback };
+    return {};
+  };
+  const nifty = pick(own.referenceUnderlyingPrice, anchors?.nifty);
+  const sensex = pick(own.referenceSensexPrice, anchors?.sensex);
+  return normalizeVolSurface({
+    ...own,
+    referenceUnderlyingPrice: nifty.price,
+    referenceSensexPrice: sensex.price,
+    referencePriceSource: { nifty: nifty.from, sensex: sensex.from },
+  });
+}
+
+/** "From The Surface", or "Yahoo Close On Or Before 1-Nov-2026 (30-Oct-2026)"; "" when not known. */
+export function referencePriceSourceText(surface: VolSurface, underlying: UnderlyingIndex = "Nifty"): string {
+  const shown = surface.referencePriceSource;
+  const from = underlying === "Sensex" ? shown?.sensex : shown?.nifty;
+  if (!from) return "";
+  return from.priceAsOfDate ? `${from.label} (${formatDeskDateFull(from.priceAsOfDate)})` : from.label;
+}
+
+/** "₹ 25,300.00 · From The Surface", or the price alone when its source is not known. */
+export function withSourceText(price: string, source: string): string {
+  return source ? `${price} · ${source}` : price;
+}
+
 /**
  * The desk shows the current calendar month.
- * If that month has no uploaded surface, the previous month's vol grid continues,
- * and the name plus reference prices move to the current month.
+ * If that month has no uploaded surface, the previous month's vol grid continues under the current
+ * month's name, with the reference prices it was marked at. `anchors` fill only an index it has
+ * none for.
  */
 export function labelSurfaceForDeskMonth(
   surface: VolSurface,
   todayMonth: string,
-  anchors?: { nifty?: number | null; sensex?: number | null },
+  anchors?: MonthAnchors | null,
 ): VolSurface {
   if (!/^\d{4}-\d{2}$/.test(todayMonth) || surface.monthKey >= todayMonth) return surface;
-  const nifty = Number(anchors?.nifty);
-  const sensex = Number(anchors?.sensex);
-  return normalizeVolSurface({
-    ...surface,
-    monthKey: todayMonth,
-    label: surfaceMonthLabel(todayMonth),
-    referenceUnderlyingPrice: nifty > 0 ? nifty : surface.referenceUnderlyingPrice,
-    referenceSensexPrice: sensex > 0 ? sensex : surface.referenceSensexPrice,
-  });
+  return withReferencePrices(
+    { ...surface, monthKey: todayMonth, label: surfaceMonthLabel(todayMonth) },
+    todayMonth,
+    anchors,
+  );
 }
 
 /** 100% Strike Change Nifty anchor from Surface Parameters. */
@@ -224,6 +289,7 @@ function normalizeVolSurfaceUncached(surface: VolSurface): VolSurface {
     referenceUnderlyingPrice: resolvedReferenceUnderlyingPrice(withMonth),
     referenceSensexPrice: resolvedReferenceSensexPrice(withMonth),
     bidAskSpread: surface.bidAskSpread,
+    ...(surface.referencePriceSource ? { referencePriceSource: surface.referencePriceSource } : {}),
   };
 }
 

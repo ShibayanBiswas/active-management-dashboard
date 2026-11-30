@@ -1,7 +1,12 @@
 import { COLLECTIONS, getDb, isWriteConcernError } from "@/lib/db/mongo";
 import volSeed from "@/lib/data/vol-surface-seed.json";
 import { bookPremiumFraction } from "@/lib/engine/product-premium";
-import { labelSurfaceForDeskMonth } from "@/lib/engine/vol-surface";
+import {
+  labelSurfaceForDeskMonth,
+  withOwnReferencePrices,
+  withReferencePrices,
+  type MonthAnchors,
+} from "@/lib/engine/vol-surface";
 import { fetchIndexAtDate } from "@/lib/market-data";
 import { deskTodayISO } from "@/lib/utils";
 import { normalizeVolSurface } from "@/lib/engine/vol-surface";
@@ -129,7 +134,8 @@ async function writeWithRetry(label: string, op: (acknowledged: boolean) => Prom
 }
 
 export async function persistActiveSurface(surface: VolSurface, source: string): Promise<boolean> {
-  const plain = toPlainSurface(surface);
+  // Store only the surface's own reference prices: a Yahoo fallback shown on the desk is not one.
+  const plain = toPlainSurface(withOwnReferencePrices(surface));
   rememberUploadedSurface(plain);
   const db = await getDb();
   if (!db) return false;
@@ -232,14 +238,18 @@ export async function loadActiveVolSurface(): Promise<VolSurface> {
   return presentSurfaceForDeskMonth(toPlainSurface(volSeed as VolSurface));
 }
 
-const monthAnchorCache = new Map<string, { nifty: number | null; sensex: number | null }>();
+const monthAnchorCache = new Map<string, MonthAnchors>();
 
-/** Yahoo Nifty / Sensex close on or before the 1st of a month: that month's 100% anchors. */
-async function monthAnchors(monthKey: string): Promise<{ nifty: number | null; sensex: number | null }> {
+/** Yahoo Nifty / Sensex close on or before the 1st of a month: the fallback for a surface without its own. */
+async function monthAnchors(monthKey: string): Promise<MonthAnchors> {
   const cached = monthAnchorCache.get(monthKey);
   if (cached) return cached;
   const levels = await fetchIndexAtDate(`${monthKey}-01`).catch(() => null);
-  const anchors = { nifty: levels?.niftyLevel ?? null, sensex: levels?.sensexLevel ?? null };
+  const anchors = {
+    nifty: levels?.niftyLevel ?? null,
+    sensex: levels?.sensexLevel ?? null,
+    priceAsOfDate: levels?.priceAsOfDate ?? null,
+  };
   // Keep a Yahoo miss out of the cache so the month's anchors are retried, not pinned. On the
   // 1st the session close is not final until 15:30 IST, so that day is not cached either.
   const anchorFinal = `${monthKey}-01` < deskTodayISO();
@@ -249,22 +259,18 @@ async function monthAnchors(monthKey: string): Promise<{ nifty: number | null; s
 
 /**
  * Show the current month. Carry the previous vol grid when this month has no upload.
- * The reference prices are always the month's Yahoo closes on or before the 1st, uploaded or carried;
- * the surface's own prices are kept only when Yahoo has none. Never the live spot.
+ * The reference prices are the ones the desk marked the surface at (upload or editor), uploaded or
+ * carried. Only an index without one takes the month's Yahoo close on or before the 1st. Never the
+ * live spot. Each shown price carries its source (`referencePriceSource`).
  */
 export async function presentSurfaceForDeskMonth(surface: VolSurface): Promise<VolSurface> {
   const todayMonth = deskMonthKey();
-  if (surface.monthKey >= todayMonth) {
-    const hasNifty = Number(surface.referenceUnderlyingPrice) > 0;
-    const hasSensex = Number(surface.referenceSensexPrice) > 0;
-    const anchors = await monthAnchors(surface.monthKey);
-    return normalizeVolSurface({
-      ...surface,
-      referenceUnderlyingPrice: anchors.nifty ?? (hasNifty ? surface.referenceUnderlyingPrice : undefined),
-      referenceSensexPrice: anchors.sensex ?? (hasSensex ? surface.referenceSensexPrice : undefined),
-    });
-  }
-  return labelSurfaceForDeskMonth(surface, todayMonth, await monthAnchors(todayMonth));
+  const own = withOwnReferencePrices(surface);
+  const anchorMonth = own.monthKey >= todayMonth ? own.monthKey : todayMonth;
+  const complete = Number(own.referenceUnderlyingPrice) > 0 && Number(own.referenceSensexPrice) > 0;
+  const anchors = complete ? null : await monthAnchors(anchorMonth);
+  if (own.monthKey >= todayMonth) return withReferencePrices(own, anchorMonth, anchors);
+  return labelSurfaceForDeskMonth(own, todayMonth, anchors);
 }
 
 export function issuedDebentures(product: ProductMaster): number {

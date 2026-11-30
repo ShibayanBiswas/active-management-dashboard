@@ -8,7 +8,15 @@ import { DeskDialog } from "@/components/ui/desk-dialog";
 import { BID_ASK_BUCKETS, bidAskTableRows } from "@/lib/active-management/bid-ask";
 import { useDataset } from "@/lib/context/dataset-provider";
 import { useMultiDeskOptional } from "@/lib/context/multi-desk-provider";
-import { DEFAULT_FWD_SELL_RATE, referenceSensexPrice, referenceUnderlyingPrice, INDEX_STRIKE_PRICE_DECIMALS } from "@/lib/engine/vol-surface";
+import {
+  DEFAULT_FWD_SELL_RATE,
+  REFERENCE_FROM_SURFACE,
+  referencePriceSourceText,
+  referenceSensexPrice,
+  referenceUnderlyingPrice,
+  withSourceText,
+  INDEX_STRIKE_PRICE_DECIMALS,
+} from "@/lib/engine/vol-surface";
 import { OBSERVATION_TAB_ORDER, productsForObservationTab, type ObservationTabId } from "@/lib/observation-tabs";
 import type { OptionLeg, ProductMaster, VolSurface } from "@/lib/types";
 import { useVirtualWindow } from "@/lib/ui/use-virtual-window";
@@ -550,9 +558,19 @@ function VolSurfaceGrid({
       ) : null}
       {niftyRef > 0 || sensexRef > 0 ? (
         <p className="px-4 pt-3 text-xs text-muted">
-          {niftyRef > 0 ? `Reference Nifty Price · ₹ ${formatNumber(niftyRef, INDEX_STRIKE_PRICE_DECIMALS)}` : null}
+          {niftyRef > 0
+            ? withSourceText(
+                `Reference Nifty Price · ₹ ${formatNumber(niftyRef, INDEX_STRIKE_PRICE_DECIMALS)}`,
+                referencePriceSourceText(surface, "Nifty"),
+              )
+            : null}
           {niftyRef > 0 && sensexRef > 0 ? " · " : null}
-          {sensexRef > 0 ? `Reference Sensex Price · ₹ ${formatNumber(sensexRef, INDEX_STRIKE_PRICE_DECIMALS)}` : null}
+          {sensexRef > 0
+            ? withSourceText(
+                `Reference Sensex Price · ₹ ${formatNumber(sensexRef, INDEX_STRIKE_PRICE_DECIMALS)}`,
+                referencePriceSourceText(surface, "Sensex"),
+              )
+            : null}
         </p>
       ) : null}
       <div className="desk-table-scroll">
@@ -1262,11 +1280,23 @@ export function DeskBookExplorer({
               { label: "Strike Columns", value: String(displaySurface.strikes.length) },
               {
                 label: "Reference Nifty Price",
-                value: referenceUnderlyingPrice(displaySurface) > 0 ? `₹ ${formatNumber(referenceUnderlyingPrice(displaySurface), INDEX_STRIKE_PRICE_DECIMALS)}` : "-",
+                value:
+                  referenceUnderlyingPrice(displaySurface) > 0
+                    ? withSourceText(
+                        `₹ ${formatNumber(referenceUnderlyingPrice(displaySurface), INDEX_STRIKE_PRICE_DECIMALS)}`,
+                        referencePriceSourceText(displaySurface, "Nifty"),
+                      )
+                    : "-",
               },
               {
                 label: "Reference Sensex Price",
-                value: referenceSensexPrice(displaySurface) > 0 ? `₹ ${formatNumber(referenceSensexPrice(displaySurface), INDEX_STRIKE_PRICE_DECIMALS)}` : "-",
+                value:
+                  referenceSensexPrice(displaySurface) > 0
+                    ? withSourceText(
+                        `₹ ${formatNumber(referenceSensexPrice(displaySurface), INDEX_STRIKE_PRICE_DECIMALS)}`,
+                        referencePriceSourceText(displaySurface, "Sensex"),
+                      )
+                    : "-",
               },
               { label: "Volatility Bump", value: formatPct(param?.volBump ?? 0) },
               { label: "Forward Sell Rate", value: formatPct(param?.fwdSellRate ?? DEFAULT_FWD_SELL_RATE) },
@@ -1292,6 +1322,7 @@ export function DeskBookExplorer({
                         : "-",
                       "referenceUnderlyingPrice",
                     ],
+                    ["Reference Nifty Price Source", referencePriceSourceText(displaySurface, "Nifty") || "-", null],
                     [
                       "Reference Sensex Price",
                       referenceSensexPrice(displaySurface) > 0
@@ -1299,6 +1330,7 @@ export function DeskBookExplorer({
                         : "-",
                       "referenceSensexPrice",
                     ],
+                    ["Reference Sensex Price Source", referencePriceSourceText(displaySurface, "Sensex") || "-", null],
                     ["Volatility Bump", formatPct(param?.volBump ?? 0), "volBump"],
                     ["Forward Sell Rate", formatPct(param?.fwdSellRate ?? DEFAULT_FWD_SELL_RATE), "fwdSellRate"],
                     ["Deep Strike", "₹ 500", null],
@@ -1333,6 +1365,14 @@ export function DeskBookExplorer({
                                   next.referenceUnderlyingPrice = parsed.value;
                                 } else {
                                   next.referenceSensexPrice = parsed.value;
+                                }
+                                // A typed price is the desk's own mark and is saved with the surface;
+                                // a Yahoo fallback left as shown is not.
+                                if (raw.trim() !== value) {
+                                  next.referencePriceSource = {
+                                    ...next.referencePriceSource,
+                                    [field === "referenceUnderlyingPrice" ? "nifty" : "sensex"]: REFERENCE_FROM_SURFACE,
+                                  };
                                 }
                                 setCellDraft((map) => ({
                                   ...map,

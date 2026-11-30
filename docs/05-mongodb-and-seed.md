@@ -134,11 +134,28 @@ the product master and golden parity. The file on disk is the **November 2026** 
 (`monthKey` `2026-11` in the seed, baked by `npm run bake:vol -- "<surface.xlsx>" 2026-11`) until a
 new month is baked or uploaded. On the desk,
 if that month has no upload, the previous grid continues under the **current** calendar
-month name, and Reference Nifty / Sensex become the Yahoo close on the first session of
-that month. The seed forward is one point at **6.60 percent**. Uploading an XLSM with a
+month name with its own Reference Nifty / Sensex. The seed forward is one point at **6.60 percent**. Uploading an XLSM with a
 native Pricing Params sheet keeps the dated forward curve. Excel MarketData absolute
 strikes are never written into the seed — Deep stays ₹500 and the percent columns stay
 percents.
+
+## Reference Nifty and Sensex Prices
+
+The owner's rule of 30 Nov 2026 replaces the 9 Nov rule, which always showed the Yahoo close on
+or before the 1st. The desk shows the reference prices the surface was marked at: the ones stored
+with it from its upload or from the Surface Parameters editor. This holds for the current month and
+for a grid carried into a later month. Only an index the surface has no price for falls back to the
+Yahoo close on or before the 1st of the month (`presentSurfaceForDeskMonth` in `lib/data/load.ts`,
+`withReferencePrices` in `lib/engine/vol-surface.ts`). In November Nifty rose from 23,053.10
+(30 Oct) to about 26,150. The desk marks the November surface at 25,300, and reading its percent
+columns against 23,053 would misplace every vol.
+
+`/api/multi/dataset` returns `surface.referencePriceSource` with `nifty` and `sensex`, each
+`{ source, label, priceAsOfDate }`. The surface's own price is `"surface"`, "From The Surface", `null`.
+A fallback is `"yahoo"`, "Yahoo Close On Or Before 1-Nov-2026", and the session the close is from.
+Home and the Desk Book show the label next to each reference price. The source is never stored: an
+upload saves the file's prices, a Save saves the editor's, and a Yahoo fallback is dropped before the
+write, so it never becomes the surface's own price.
 
 ## Runtime load order
 

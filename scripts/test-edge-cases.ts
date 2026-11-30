@@ -18,8 +18,11 @@ import {
   moneynessStrikes,
   normalizeVolSurface,
   labelSurfaceForDeskMonth,
+  referencePriceSourceText,
   referenceSensexPrice,
   referenceUnderlyingPrice,
+  withOwnReferencePrices,
+  withReferencePrices,
 } from "../lib/engine/vol-surface";
 import { pickDeskClose } from "../lib/market-data";
 import { dedupeOptionLegs, optionLegCloneKey } from "../lib/multi/leg-position";
@@ -897,7 +900,78 @@ check("Nifty code without Sensex stays Nifty", underlyingFromProductName("Dual B
     "carried surface keeps the previous vol grid under the current month",
     carried.monthKey === "2026-10" && carried.expiries.length === septemberSurface.expiries.length,
   );
-  check("carried reference prices are the current month anchors", carried.referenceUnderlyingPrice === 25100.5 && carried.referenceSensexPrice === 81234.25);
+  // Owner's rule of 30 Nov 2026: a carried grid keeps the reference prices it was marked at.
+  check(
+    "carried reference prices stay the surface's own",
+    carried.referenceUnderlyingPrice === septemberSurface.referenceUnderlyingPrice &&
+      carried.referenceSensexPrice === septemberSurface.referenceSensexPrice &&
+      carried.referenceUnderlyingPrice === 24090.85 &&
+      carried.referenceSensexPrice === 77264.51,
+    `${carried.referenceUnderlyingPrice} / ${carried.referenceSensexPrice}`,
+  );
+  check(
+    "carried reference prices say From The Surface",
+    carried.referencePriceSource?.nifty?.source === "surface" &&
+      carried.referencePriceSource?.sensex?.label === "From The Surface" &&
+      carried.referencePriceSource?.nifty?.priceAsOfDate === null &&
+      referencePriceSourceText(carried, "Nifty") === "From The Surface",
+    referencePriceSourceText(carried, "Nifty"),
+  );
+  const unmarked = { ...septemberSurface, referenceUnderlyingPrice: undefined, referenceSensexPrice: undefined };
+  const carriedUnmarked = labelSurfaceForDeskMonth(unmarked, "2026-12", {
+    nifty: 26150.4,
+    sensex: 85010.25,
+    priceAsOfDate: "2026-11-30",
+  });
+  check(
+    "a carried surface without its own prices takes the month's Yahoo close",
+    carriedUnmarked.referenceUnderlyingPrice === 26150.4 && carriedUnmarked.referenceSensexPrice === 85010.25,
+    `${carriedUnmarked.referenceUnderlyingPrice} / ${carriedUnmarked.referenceSensexPrice}`,
+  );
+  check(
+    "a Yahoo fallback keeps its label and date",
+    carriedUnmarked.referencePriceSource?.nifty?.source === "yahoo" &&
+      carriedUnmarked.referencePriceSource?.nifty?.priceAsOfDate === "2026-11-30" &&
+      referencePriceSourceText(carriedUnmarked, "Sensex") === "Yahoo Close On Or Before 1-Dec-2026 (30-Nov-2026)",
+    referencePriceSourceText(carriedUnmarked, "Sensex"),
+  );
+  const novemberMarked = withReferencePrices(
+    { ...surface, monthKey: "2026-11", referenceUnderlyingPrice: 25300, referenceSensexPrice: undefined },
+    "2026-11",
+    { nifty: 23053.1, sensex: 74459.53, priceAsOfDate: "2026-10-30" },
+  );
+  check(
+    "the current month keeps the desk's mark, not the 1st-of-month close",
+    novemberMarked.referenceUnderlyingPrice === 25300 &&
+      novemberMarked.referencePriceSource?.nifty?.source === "surface",
+    String(novemberMarked.referenceUnderlyingPrice),
+  );
+  check(
+    "only the index without a mark falls back to Yahoo",
+    novemberMarked.referenceSensexPrice === 74459.53 &&
+      referencePriceSourceText(novemberMarked, "Sensex") === "Yahoo Close On Or Before 1-Nov-2026 (30-Oct-2026)",
+    referencePriceSourceText(novemberMarked, "Sensex"),
+  );
+  const ownAgain = withOwnReferencePrices(novemberMarked);
+  check(
+    "a shown Yahoo fallback is dropped before a save; the desk's mark is kept",
+    ownAgain.referenceUnderlyingPrice === 25300 &&
+      ownAgain.referenceSensexPrice === undefined &&
+      ownAgain.referencePriceSource === undefined,
+    `${ownAgain.referenceUnderlyingPrice} / ${ownAgain.referenceSensexPrice}`,
+  );
+  const representedLater = withReferencePrices(novemberMarked, "2026-11", { nifty: 1, sensex: 74500 });
+  check(
+    "a shown fallback never becomes the surface's own price",
+    representedLater.referenceSensexPrice === 74500 &&
+      representedLater.referencePriceSource?.sensex?.source === "yahoo" &&
+      representedLater.referenceUnderlyingPrice === 25300,
+    String(representedLater.referenceSensexPrice),
+  );
+  check(
+    "the source survives the client's normalize",
+    normalizeVolSurface(novemberMarked).referencePriceSource?.sensex?.source === "yahoo",
+  );
   for (const future of [
     ["2026-11", "November 2026 Volatility Surface"],
     ["2026-12", "December 2026 Volatility Surface"],
@@ -907,10 +981,10 @@ check("Nifty code without Sensex stays Nifty", underlyingFromProductName("Dual B
     const rolled = labelSurfaceForDeskMonth(septemberSurface, future[0], { nifty: 23000.25, sensex: 74000.5 });
     check(`${future[0]} carry names that month`, rolled.label === future[1] && rolled.monthKey === future[0], rolled.label);
     check(
-      `${future[0]} carry keeps the previous grid and uses that month's anchors`,
+      `${future[0]} carry keeps the previous grid and its own reference prices`,
       rolled.expiries.length === septemberSurface.expiries.length &&
-        rolled.referenceUnderlyingPrice === 23000.25 &&
-        rolled.referenceSensexPrice === 74000.5,
+        rolled.referenceUnderlyingPrice === 24090.85 &&
+        rolled.referenceSensexPrice === 77264.51,
     );
   }
   const alreadyCurrent = labelSurfaceForDeskMonth(

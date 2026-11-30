@@ -27,6 +27,21 @@ export type VolSurface = {
   referenceSensexPrice?: number;
   /** Default bid-ask vol spread from the monthly input file. */
   bidAskSpread?: number;
+  /**
+   * Shown only, never stored: where each reference price on the desk comes from. Set when the desk
+   * presents the surface; an index without a price has no entry.
+   */
+  referencePriceSource?: { nifty?: ReferencePriceSource; sensex?: ReferencePriceSource };
+};
+
+/** Where a reference price the desk shows comes from. */
+export type ReferencePriceSource = {
+  /** "surface": the price the desk marked the surface at (upload or editor). "yahoo": the fallback close. */
+  source: "surface" | "yahoo";
+  /** "From The Surface", or "Yahoo Close On Or Before 1-Nov-2026". */
+  label: string;
+  /** The Yahoo session the fallback close is from; null for the surface's own price. */
+  priceAsOfDate: string | null;
 };
 
 export type OptionLeg = {
