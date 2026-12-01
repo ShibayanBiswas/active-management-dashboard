@@ -631,7 +631,8 @@ const sample = [
     const inputs = { ...productBookInputs(p, { unwindDate: AS_OF, nifty: NIFTY, sensex: SENSEX }), expirySpots: inputsFor(p).expirySpots };
     const t = computeUnwind({ product: p, surface, inputs });
     const z = computeUnwind({ product: p, surface, inputs: { ...inputs, bidAskSpread: 0 } });
-    const live = t.optionRows.some((row) => !row.expired && (row.currentPrice ?? 0) >= 1);
+    // A side mark that differs from its mid moves the quote, even a mark of a few paise on a deep out-of-the-money leg.
+    const live = t.optionRows.some((row) => !row.expired && row.currentPrice !== null && row.currentPrice !== row.midPrice);
     if (
       t.bidAskSpread === null &&
       z.bidAskSpread === 0 &&

@@ -26,8 +26,8 @@ const LIVE_EXPIRIES = [
   "26-Mar-31",
 ];
 const MONTH_KEY = "2026-11";
-const REFERENCE_NIFTY = 23053.1;
-const REFERENCE_SENSEX = 74459.53;
+const REFERENCE_NIFTY = 25300;
+const REFERENCE_SENSEX = 82200;
 
 function assert(label: string, ok: boolean, detail?: string) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}${detail ? `: ${detail}` : ""}`);

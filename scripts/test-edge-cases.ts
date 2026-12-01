@@ -686,23 +686,23 @@ check("Nifty code without Sensex stays Nifty", underlyingFromProductName("Dual B
   const niftyStrikes = moneynessStrikes(surface, 22800, "Nifty");
   const sensexStrikes = moneynessStrikes(surface, 80000, "Sensex");
   check(
-    "nifty 100% strike is 1 Nov 2026 Nifty close",
+    "nifty 100% strike is the surface's own Nifty mark",
     Math.abs((niftyStrikes[10] ?? 0) - AUGUST_REFERENCE_UNDERLYING_PRICE) < 1e-9,
     String(niftyStrikes[10]),
   );
   check(
-    "sensex 100% strike is 1 Nov 2026 Sensex close",
+    "sensex 100% strike is the surface's own Sensex mark",
     Math.abs((sensexStrikes[10] ?? 0) - AUGUST_REFERENCE_SENSEX_PRICE) < 1e-9,
     String(sensexStrikes[10]),
   );
   check(
     "nifty strike grid shows paise (not integer-rounded 100% anchor)",
-    formatNumber(AUGUST_REFERENCE_UNDERLYING_PRICE, INDEX_STRIKE_PRICE_DECIMALS) === "23,053.10",
+    formatNumber(AUGUST_REFERENCE_UNDERLYING_PRICE, INDEX_STRIKE_PRICE_DECIMALS) === "25,300.00",
     formatNumber(AUGUST_REFERENCE_UNDERLYING_PRICE, 0),
   );
   check(
     "sensex strike grid shows paise at 100% anchor",
-    formatNumber(AUGUST_REFERENCE_SENSEX_PRICE, INDEX_STRIKE_PRICE_DECIMALS) === "74,459.53",
+    formatNumber(AUGUST_REFERENCE_SENSEX_PRICE, INDEX_STRIKE_PRICE_DECIMALS) === "82,200.00",
   );
   const expiry = parseISODate("2027-02-25");
   const niftyVol = interpolateVolPercent(surface, AUGUST_REFERENCE_UNDERLYING_PRICE, expiry, 22800, "Nifty");
