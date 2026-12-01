@@ -697,12 +697,12 @@ check("Nifty code without Sensex stays Nifty", underlyingFromProductName("Dual B
   );
   check(
     "nifty strike grid shows paise (not integer-rounded 100% anchor)",
-    formatNumber(AUGUST_REFERENCE_UNDERLYING_PRICE, INDEX_STRIKE_PRICE_DECIMALS) === "25,300.00",
+    formatNumber(AUGUST_REFERENCE_UNDERLYING_PRICE, INDEX_STRIKE_PRICE_DECIMALS) === "26,150.55",
     formatNumber(AUGUST_REFERENCE_UNDERLYING_PRICE, 0),
   );
   check(
     "sensex strike grid shows paise at 100% anchor",
-    formatNumber(AUGUST_REFERENCE_SENSEX_PRICE, INDEX_STRIKE_PRICE_DECIMALS) === "82,200.00",
+    formatNumber(AUGUST_REFERENCE_SENSEX_PRICE, INDEX_STRIKE_PRICE_DECIMALS) === "85,021.02",
   );
   const expiry = parseISODate("2027-02-25");
   const niftyVol = interpolateVolPercent(surface, AUGUST_REFERENCE_UNDERLYING_PRICE, expiry, 22800, "Nifty");

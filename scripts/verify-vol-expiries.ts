@@ -8,7 +8,7 @@ import { formatDeskDate, formatDeskDateFull } from "../lib/utils";
 import volSeed from "../lib/data/vol-surface-seed.json";
 import type { VolSurface } from "../lib/types";
 
-/** November 2026 seed from Final Surface Nov 26.xlsx. */
+/** December 2026 seed: the November 2026 grid from Final Surface Nov 26.xlsx, carried to December. */
 const LIVE_EXPIRIES = [
   "23-Nov-26",
   "29-Dec-26",
@@ -25,9 +25,9 @@ const LIVE_EXPIRIES = [
   "29-Dec-30",
   "26-Mar-31",
 ];
-const MONTH_KEY = "2026-11";
-const REFERENCE_NIFTY = 25300;
-const REFERENCE_SENSEX = 82200;
+const MONTH_KEY = "2026-12";
+const REFERENCE_NIFTY = 26150.55;
+const REFERENCE_SENSEX = 85021.02;
 
 function assert(label: string, ok: boolean, detail?: string) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}${detail ? `: ${detail}` : ""}`);
@@ -91,7 +91,7 @@ async function main() {
   checkSurface("public seed json", publicSeed);
 
   const sampleName = volSurfaceSampleFileName();
-  assert("sample is named for the seed month", sampleName === "Vol_Surface_Input_November.xlsx", sampleName);
+  assert("sample is named for the seed month", sampleName === "Vol_Surface_Input_December.xlsx", sampleName);
   const sample = fs.readFileSync(`public/samples/${sampleName}`);
   checkSurface("sample workbook", parseVolSurfaceWorkbook(toBuffer(sample), MONTH_KEY));
 
@@ -110,7 +110,7 @@ async function main() {
 
   await maybeLive();
   if (process.exitCode) process.exit(process.exitCode);
-  console.log("All November vol surface checks passed.");
+  console.log("All December vol surface checks passed.");
 }
 
 main().catch((err) => {
