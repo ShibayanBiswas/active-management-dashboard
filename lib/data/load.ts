@@ -167,6 +167,27 @@ export async function persistActiveSurface(surface: VolSurface, source: string):
   return true;
 }
 
+/** A read-path repair runs at most once per this window per instance for the same stored values. */
+const REPAIR_TTL_MS = 10 * 60_000;
+const repairsStarted = new Map<string, number>();
+const repairsInFlight = new Set<string>();
+
+/**
+ * Run a background repair write once for this key: never while one is in flight, and not again
+ * within REPAIR_TTL_MS. The key carries the stored and corrected values, so a read whose stored
+ * document is already right never reaches here, and a genuinely new mismatch is repaired.
+ */
+function repairOnce(key: string, label: string, run: () => Promise<unknown>): void {
+  const now = Date.now();
+  const last = repairsStarted.get(key);
+  if (repairsInFlight.has(key) || (last != null && now - last < REPAIR_TTL_MS)) return;
+  repairsStarted.set(key, now);
+  repairsInFlight.add(key);
+  void run()
+    .catch((err) => console.error(`[load] ${label}`, err))
+    .finally(() => repairsInFlight.delete(key));
+}
+
 /** Asia/Kolkata calendar month, YYYY-MM. */
 export function deskMonthKey(today = deskTodayISO()): string {
   return today.slice(0, 7);
@@ -224,9 +245,11 @@ export async function loadActiveVolSurface(): Promise<VolSurface> {
         const niftyMoved = Math.abs((plain.referenceUnderlyingPrice ?? 0) - storedNifty) > 1e-6;
         const sensexMoved = Math.abs((plain.referenceSensexPrice ?? 0) - storedSensex) > 1e-6;
         if (niftyMoved || sensexMoved) {
-          void persistActiveSurface(plain, `monthly-ref-${plain.monthKey}`).catch((err) => {
-            console.error("[load] monthly reference repair", err);
-          });
+          repairOnce(
+            `surface|${plain.monthKey}|${storedNifty}|${storedSensex}|${plain.referenceUnderlyingPrice}|${plain.referenceSensexPrice}`,
+            "monthly reference repair",
+            () => persistActiveSurface(plain, `monthly-ref-${plain.monthKey}`),
+          );
         }
         return presentSurfaceForDeskMonth(plain);
       }

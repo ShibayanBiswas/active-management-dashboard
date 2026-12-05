@@ -4,6 +4,15 @@ Newest first. Each entry lists what changed, why, and where. Historical notes ar
 they were written on that day (a later entry may restyle something an earlier entry
 introduced).
 
+## 2026-12-05 — Fewer writes and Yahoo calls under load
+
+- A read no longer writes unless the stored document needs it: the monthly reference and premium
+  repairs in `lib/data/load.ts` run at most once per 10 minutes per instance for the same stored
+  values, never twice at once (`repairOnce`).
+- `resolveDeskSpots` reuses its Nifty / Sensex levels for a minute per instance, keyed by the India
+  day, and concurrent callers share one Yahoo request. A Product Book view sends dozens of quote
+  batches; they now make one Yahoo call instead of one each. Values are unchanged.
+
 ## 2026-12-05 — Expired options are worth their intrinsic, everywhere
 
 Owner rule of 5 Dec 2026: an expired option (expiry on or before the valuation date) is worth
