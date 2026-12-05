@@ -147,6 +147,8 @@ export type OptionTableRow = {
   premiumOutflowRs: number;
   /** True when τ ≤ 0 on the unwinding date (desk expired-put rules apply). */
   expired: boolean;
+  /** Expired, but the index close on its expiry is not available yet: priced 0 and left out of the totals. */
+  awaitingSettlement?: boolean;
 };
 
 /** Whole-book rupee economics, computed dynamically. */
@@ -204,6 +206,12 @@ export type UnwindResult = {
 
   masterEconomics: MasterEconomics;
   optionRows: OptionTableRow[];
+  /**
+   * Expiry days (YYYY-MM-DD) of expired legs still waiting for their settlement close. While it is
+   * not empty, Premium Outflow, Unwind Value, the Unwind Quote and the client and residual IRRs leave
+   * those legs out and the screens say so.
+   */
+  awaitingSettlement?: string[];
 };
 
 export type PricerRow = {
@@ -222,6 +230,8 @@ export type PricerRow = {
   sellPrice: number;
   buyPrice: number;
   delta: number;
-  /** True when valuation date is on/after expiry — price, sell, and buy are 0. */
+  /** True when the valuation date is on or after expiry: price, sell and buy are the intrinsic at the settlement close. */
   expired: boolean;
+  /** Expired, but its settlement close is not available yet (priced 0, shown "Awaiting settlement close"). */
+  awaitingSettlement?: boolean;
 };

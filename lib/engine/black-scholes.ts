@@ -35,7 +35,8 @@ export type BsInput = {
  */
 export function blackScholesPrice(input: BsInput): number {
   const { spot, strike, tauYears, forwardGrowth, discountYield, vol, isCall } = input;
-  // Excel’s pricer errors when τ ≤ 0 (√τ). The desk stores that as 0, not intrinsic.
+  // τ ≤ 0 has no Black–Scholes value (√τ). The desk never prices an expired leg here: priceLeg
+  // settles it at intrinsic on its expiry close first. This guard only keeps the formula finite.
   if (tauYears <= 0) return 0;
   if (vol <= 0 || spot <= 0 || strike <= 0) return 0;
 

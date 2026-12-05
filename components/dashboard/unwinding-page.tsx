@@ -53,7 +53,7 @@ import {
   scenarioGridTab,
   type AmExportDoc,
 } from "@/lib/workbook/am-export-columns";
-import { OPTION_BOOK_HEADERS } from "@/lib/workbook/export-columns";
+import { AWAITING_SETTLEMENT, OPTION_BOOK_HEADERS, awaitingOr, awaitingSettlementNote } from "@/lib/workbook/export-columns";
 import { unwindProductFactRows } from "@/lib/workbook/product-facts";
 import { preloadExcelExport } from "@/lib/workbook/excel-runtime";
 import { OPTION_BOOK_MERGE_COLS } from "@/lib/workbook/table-merge";
@@ -109,8 +109,8 @@ function toOptionDisplayRow(r: OptionTableRow): string[] {
     formatDeskDate(r.expiry),
     r.premiumPerSpread == null ? "-" : formatNumber(r.premiumPerSpread, 2),
     formatRs(r.prdPremium),
-    formatNumber(unwindDisplay, 2),
-    formatRs(r.premiumOutflowRs),
+    r.awaitingSettlement ? AWAITING_SETTLEMENT : formatNumber(unwindDisplay, 2),
+    r.awaitingSettlement ? AWAITING_SETTLEMENT : formatRs(r.premiumOutflowRs),
   ];
 }
 
@@ -222,17 +222,10 @@ export function UnwindingPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ dates: expiryDates, underlying: inputs.underlying || "Nifty" }),
             cache: "no-store",
-          });
-          if (!res.ok) {
-            throw new Error("Yahoo expiry spots unavailable — cannot mark expired options");
-          }
-          const data = (await res.json()) as { spots?: Record<string, number> };
+          }).catch(() => null);
+          // A close Yahoo does not have yet leaves that leg "Awaiting settlement close"; the quote still prices.
+          const data = res?.ok ? ((await res.json().catch(() => ({}))) as { spots?: Record<string, number> }) : {};
           expirySpots = data.spots ?? {};
-          for (const iso of expiryDates) {
-            if (!(expirySpots[iso] != null && expirySpots[iso]! > 0)) {
-              throw new Error(`Yahoo expiry spot missing for ${iso}`);
-            }
-          }
         }
         const pricedInputs = {
           ...inputs,
@@ -282,6 +275,9 @@ export function UnwindingPage() {
         </HorizontalBand>
 
         {error ? <Panel className="border-red-300 text-sm text-red-700">{error}</Panel> : null}
+        {awaitingSettlementNote(result) ? (
+          <Panel className="border-amber-300 text-sm text-amber-800">{awaitingSettlementNote(result)}</Panel>
+        ) : null}
 
         <HorizontalBand>
           <RevealOutput
@@ -350,11 +346,11 @@ export function UnwindingPage() {
                     <CardGrid
                       className="mt-1"
                       cards={[
-                        { label: "Unwind Quote Percent", value: formatPct(result.unwindQuotePct) },
-                        { label: "Unwind Quote Amount", value: formatRs(result.unwindQuoteRs) },
+                        { label: "Unwind Quote Percent", value: awaitingOr(result, formatPct(result.unwindQuotePct)) },
+                        { label: "Unwind Quote Amount", value: awaitingOr(result, formatRs(result.unwindQuoteRs)) },
                         { label: "Product Internal Rate of Return", value: formatPct(result.productIRR) },
-                        { label: "Client Internal Rate of Return", value: formatPct(capAtProductIrr(result.clientIRR, result.productIRR)) },
-                        { label: "Residual Internal Rate of Return", value: formatPct(capAtProductIrr(result.residualIRR, result.productIRR)) },
+                        { label: "Client Internal Rate of Return", value: awaitingOr(result, formatPct(capAtProductIrr(result.clientIRR, result.productIRR))) },
+                        { label: "Residual Internal Rate of Return", value: awaitingOr(result, formatPct(capAtProductIrr(result.residualIRR, result.productIRR))) },
                       ]}
                     />
                   </Panel>
@@ -383,7 +379,7 @@ export function UnwindingPage() {
                         { label: "Premium Grown Value Percent", value: formatPct(result.premiumGrownValue) },
                         {
                           label: "Current Premium Outflow Percent",
-                          value: formatPct(result.currentPremOutflowPct),
+                          value: awaitingOr(result, formatPct(result.currentPremOutflowPct)),
                         },
                       ]}
                     />
@@ -414,15 +410,15 @@ export function UnwindingPage() {
                         },
                         {
                           label: "Premium Outflow",
-                          value: formatRs(result.masterEconomics.premiumOutflowRs),
+                          value: awaitingOr(result, formatRs(result.masterEconomics.premiumOutflowRs)),
                         },
                         {
                           label: "Unwind Value",
-                          value: formatRs(result.masterEconomics.unwindValueRs),
+                          value: awaitingOr(result, formatRs(result.masterEconomics.unwindValueRs)),
                         },
                         {
                           label: "Book Unwind Per Debenture",
-                          value: formatRs(result.masterEconomics.unwindQuoteRs),
+                          value: awaitingOr(result, formatRs(result.masterEconomics.unwindQuoteRs)),
                         },
                       ]}
                     />

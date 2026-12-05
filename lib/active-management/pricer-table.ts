@@ -39,6 +39,8 @@ export function productPricerTable(args: {
     surface,
     bidAskSpread: inputs.bidAskSpread,
     underlying,
+    // Expired legs settle at the same expiry closes the unwind used, so both tables show one intrinsic.
+    expirySpots: inputs.expirySpots,
   });
   if (rows.length !== result.optionRows.length) {
     throw new Error("Pricer rows and Options Book rows are out of step");

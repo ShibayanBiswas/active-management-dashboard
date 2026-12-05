@@ -1,3 +1,6 @@
+import type { PricerRow } from "@/lib/types";
+import { deskBlank, formatDeskDate, formatDeskDateFull, formatNumber, formatPct } from "@/lib/utils";
+
 /**
  * Shared screen-export column contracts — keep UI tables and Excel/PDF downloads aligned.
  */
@@ -175,3 +178,47 @@ export const PRODUCT_BOOK_SOURCE_MAP: ReadonlyArray<{
   { header: "Average So Far", source: "engine", xlsmOrNote: "Average index close on the passed Option Expiry Dates" },
   { header: "Observation Status", source: "engine", xlsmOrNote: "No Observations, Not Started, Observations Live or Observations Done" },
 ];
+
+/** Shown in place of a price, and of the totals that need it, while an expired leg waits for its settlement close. */
+export const AWAITING_SETTLEMENT = "Awaiting settlement close";
+
+/**
+ * Pricer Table text cells, in PRICER_TABLE_HEADERS order. A live leg shows its Black–Scholes row.
+ * An expired leg shows its intrinsic at the settlement close (Underlying Spot Level is that close);
+ * Forward Growth, Discount Yield, Implied Volatility, Volatility Bump, Bid Offer Spread and Delta do
+ * not apply and show "-". A leg still waiting for its close shows AWAITING_SETTLEMENT in the prices.
+ */
+export function pricerRowText(r: PricerRow): string[] {
+  const na = r.expired;
+  const waiting = r.expired && r.awaitingSettlement === true;
+  const price = (v: number) => (waiting ? AWAITING_SETTLEMENT : formatNumber(Number.isFinite(v) ? v : 0, 2));
+  const pct = (v: number) => (na ? "-" : formatPct(Number.isFinite(v) ? v : 0));
+  return [
+    formatNumber(r.strike, 0),
+    formatDeskDate(r.maturity),
+    formatDeskDate(r.valuationDate),
+    deskBlank(r.optionType),
+    waiting ? "-" : formatNumber(r.spot, 2),
+    pct(r.forwardGrowth),
+    pct(r.discountYield),
+    pct(r.volatility),
+    pct(r.volBump),
+    pct(r.bidOffer),
+    price(r.price),
+    price(r.sellPrice),
+    price(r.buyPrice),
+    na ? "-" : formatNumber(Number.isFinite(r.delta) ? r.delta : 0, 6),
+  ];
+}
+
+/** A total that needs a leg still waiting for its settlement close shows AWAITING_SETTLEMENT instead. */
+export function awaitingOr<T>(result: { awaitingSettlement?: string[] } | null | undefined, value: T): T | string {
+  return result?.awaitingSettlement?.length ? AWAITING_SETTLEMENT : value;
+}
+
+/** The line shown above an unwind whose expired legs are still waiting for a settlement close; null when none is. */
+export function awaitingSettlementNote(result: { awaitingSettlement?: string[] } | null | undefined): string | null {
+  const days = result?.awaitingSettlement ?? [];
+  if (!days.length) return null;
+  return `${AWAITING_SETTLEMENT} for ${days.map((day) => formatDeskDateFull(day)).join(", ")}. The expired legs on ${days.length === 1 ? "that day" : "those days"} are priced at their intrinsic once the index close is available; until then Premium Outflow, Unwind Value, the Unwind Quote and the Client and Residual IRRs leave them out.`;
+}

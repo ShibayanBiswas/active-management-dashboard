@@ -56,14 +56,7 @@ export async function computeUnwindWithExpirySpots(args: {
     nextInputs.expirySpots ??
     (expiryDates.length > 0 ? await resolveExpirySpots(expiryDates, underlying) : {});
 
-  for (const iso of expiryDates) {
-    if (!(expirySpots[iso] != null && expirySpots[iso]! > 0)) {
-      throw new Error(
-        `Yahoo expiry spot missing for ${iso} (${underlying}) — cannot settle an expired option`,
-      );
-    }
-  }
-
+  // A close Yahoo does not have yet leaves that leg awaiting settlement (result.awaitingSettlement).
   const result = computeUnwind({
     product,
     surface,

@@ -10,6 +10,15 @@ import {
   underlyingFromProductName,
 } from "@/lib/utils";
 
+/**
+ * Expired option value: intrinsic at the settlement close, never negative, desk money rounding.
+ * Put: max(strike − spot, 0). Call: max(spot − strike, 0).
+ */
+export function expiredIntrinsicMark(spot: number, strike: number, isCall: boolean): number {
+  const raw = isCall ? spot - strike : strike - spot;
+  return roundDeskMoney(Math.max(raw, 0));
+}
+
 export function optionCode(kind: string, expiry: Date, strike: number): string {
   const letter = String(kind).trim().toUpperCase().startsWith("C") ? "C" : "P";
   return `${letter}${toSerialDay(expiry)}${Math.round(strike)}`;
@@ -22,10 +31,12 @@ export function optionCode(kind: string, expiry: Date, strike: number): string {
  * Bid Ask table, z = 2 × s(expiry) ÷ 100, so Sell is σ − s and Buy is σ + s (workbook Px. Comput K).
  * 0 is no spread.
  *
- * Expired legs (τ ≤ 0, including expiries absent from the live vol surface): Price, Sell
- * and Buy are 0. Excel’s Black–Scholes cell errors once time has run out, and the Main
- * Master lookup turns that error into 0. Implied Volatility, Volatility Bump, Forward
- * Growth, Discount Yield and Bid Offer are forced to 0 — there is no live surface mark.
+ * Expired legs (τ ≤ 0, the expiry on or before the valuation date): intrinsic only, at the
+ * index close on that leg's expiry (settlementSpot). Call max(S − K, 0), put max(K − S, 0).
+ * Price, Sell and Buy are that one value: no volatility, no time value, no forward or
+ * discount, no Bid Ask spread, only desk money rounding. Implied Volatility, Volatility
+ * Bump, Forward Growth, Discount Yield, Bid Offer and Delta do not apply (stored 0, shown
+ * "-"); spot is the settlement close. Without a close the row is awaitingSettlement, priced 0.
  */
 export function priceLeg(args: {
   leg: OptionLeg;
@@ -34,6 +45,8 @@ export function priceLeg(args: {
   surface: VolSurface;
   bidAskSpread?: number | null;
   underlying?: UnderlyingIndex;
+  /** Index close on the leg's expiry day, for an expired leg. null or missing: awaiting that close. */
+  settlementSpot?: number | null;
 }): PricerRow {
   const { leg, spot, valuationDate, surface } = args;
   const bidAsk = args.bidAskSpread ?? (2 * bidAskSpreadPercent(leg.expiry)) / 100;
@@ -43,26 +56,31 @@ export function priceLeg(args: {
   const isCall = String(leg.optionType).toLowerCase().startsWith("c");
   const expired = tauYears <= 0;
 
-  // Expired / passed observation: Excel’s Black–Scholes cell errors (divide by √τ).
-  // The Main Master IFERROR lookup stores 0 for sell and buy, calls and puts alike.
+  // Expired: intrinsic at the settlement close, the same value for Sell and Buy.
   if (expired) {
+    const close =
+      args.settlementSpot != null && Number.isFinite(args.settlementSpot) && args.settlementSpot > 0
+        ? args.settlementSpot
+        : null;
+    const intrinsic = close == null ? 0 : expiredIntrinsicMark(close, leg.strike, isCall);
     return {
       code: leg.sdCode || optionCode(leg.optionType, maturity, leg.strike),
       strike: leg.strike,
       maturity: maturity.toISOString(),
       valuationDate: valuationDate.toISOString(),
       optionType: String(leg.optionType),
-      spot,
+      spot: close ?? spot,
       forwardGrowth: 0,
       discountYield: 0,
       volatility: 0,
       volBump: 0,
       bidOffer: 0,
-      price: 0,
-      sellPrice: 0,
-      buyPrice: 0,
+      price: intrinsic,
+      sellPrice: intrinsic,
+      buyPrice: intrinsic,
       delta: 0,
       expired: true,
+      awaitingSettlement: close == null,
     };
   }
 
@@ -125,6 +143,8 @@ export function priceProductBook(args: {
   /** As priceLeg: null or undefined takes the Bid Ask table per leg; a number is a flat z. */
   bidAskSpread?: number | null;
   underlying?: UnderlyingIndex;
+  /** Index close on or before each expired leg's expiry (YYYY-MM-DD → close). */
+  expirySpots?: Record<string, number>;
 }): PricerRow[] {
   const vd = parseISODate(args.valuationDate);
   const underlying =
@@ -146,6 +166,7 @@ export function priceProductBook(args: {
       surface: args.surface,
       bidAskSpread: args.bidAskSpread,
       underlying,
+      settlementSpot: args.expirySpots?.[String(leg.expiry).slice(0, 10)] ?? null,
     }),
   );
 }

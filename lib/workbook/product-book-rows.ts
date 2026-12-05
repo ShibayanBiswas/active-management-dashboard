@@ -12,7 +12,7 @@ import {
   parseISODate,
   roundDeskMoney,
 } from "@/lib/utils";
-import { ACTIVE_MANAGEMENT_BOOK_HEADERS, PRODUCT_BOOK_HEADERS } from "@/lib/workbook/export-columns";
+import { ACTIVE_MANAGEMENT_BOOK_HEADERS, AWAITING_SETTLEMENT, PRODUCT_BOOK_HEADERS } from "@/lib/workbook/export-columns";
 import { productBookFactCells } from "@/lib/workbook/product-facts";
 
 const PRICE_BLANK_EPS = 0.005;
@@ -41,6 +41,8 @@ export type ProductBookLegMark = {
   unwindOptionPrice: number;
   premiumOutflowAmount: number;
   displayOnly: boolean;
+  /** Expired, its settlement close not available yet: shown "Awaiting settlement close", not summed. */
+  awaitingSettlement?: boolean;
 };
 
 export type ProductBookEconomics = {
@@ -72,6 +74,8 @@ export type ProductBookQuoteView = {
   economics: ProductBookEconomics | null;
   funding: ProductBookFunding | null;
   legs: ProductBookLegMark[];
+  /** Expiry days still waiting for a settlement close; the quote and the totals that need them are null. */
+  awaitingSettlement?: string[];
 };
 
 /** A Product Book quote, with the Active Management fields once the desk has priced them. */
@@ -83,14 +87,17 @@ function expiredCounted(row: OptionTableRow): boolean {
 
 /** Options Book display mark: pricer price while the option is alive, intrinsic once it has expired. */
 export function quoteViewFromUnwind(result: UnwindResult, asOf: string): ProductBookQuoteView {
+  // A leg waiting for its settlement close leaves the quote and the totals that need it blank.
+  const waiting = result.awaitingSettlement?.length ? result.awaitingSettlement : null;
   return {
-    quoteRs: result.unwindQuoteRs,
+    quoteRs: waiting ? null : result.unwindQuoteRs,
     productIRR: result.productIRR,
-    clientIRR: capAtProductIrr(result.clientIRR, result.productIRR),
-    residualIRR: capAtProductIrr(result.residualIRR, result.productIRR),
-    premiumOutflowRs: result.masterEconomics.premiumOutflowRs,
+    clientIRR: waiting ? null : capAtProductIrr(result.clientIRR, result.productIRR),
+    residualIRR: waiting ? null : capAtProductIrr(result.residualIRR, result.productIRR),
+    premiumOutflowRs: waiting ? null : result.masterEconomics.premiumOutflowRs,
     asOf,
-    economics: {
+    ...(waiting ? { awaitingSettlement: waiting } : {}),
+    economics: waiting ? null : {
       amtWithNbfcRs: result.masterEconomics.amtWithNbfcRs,
       grownValueRs: result.masterEconomics.grownValueRs,
       premiumCreditedRs: result.masterEconomics.premiumCreditedRs,
@@ -99,7 +106,7 @@ export function quoteViewFromUnwind(result: UnwindResult, asOf: string): Product
       unwindValueRs: result.masterEconomics.unwindValueRs,
       bookUnwindPerDebentureRs: result.masterEconomics.unwindQuoteRs,
     },
-    funding: {
+    funding: waiting ? null : {
       totalDebs: result.totalDebs,
       amountWithNbfc: result.amountWithNbfc,
       nbfcGrownValue: result.nbfcGrownValue,
@@ -121,6 +128,7 @@ export function quoteViewFromUnwind(result: UnwindResult, asOf: string): Product
         unwindOptionPrice: countedExpired ? row.unwindPrice : Math.abs(row.unwindPrice),
         premiumOutflowAmount: row.premiumOutflowRs,
         displayOnly: row.expired && !countedExpired,
+        ...(row.awaitingSettlement ? { awaitingSettlement: true } : {}),
       };
     }),
   };
@@ -161,7 +169,9 @@ export function premiumOutflowInWindow(
       continue;
     }
     priced += 1;
-    const cash = windowLegs.map((index) => quote.legs[index]?.premiumOutflowAmount);
+    const cash = windowLegs.map((index) =>
+      quote.legs[index]?.awaitingSettlement ? null : quote.legs[index]?.premiumOutflowAmount,
+    );
     if (cash.some((amount) => amount == null || !Number.isFinite(amount))) {
       unpriced += 1;
       continue;
@@ -235,7 +245,7 @@ export function buildProductBookMatrix(args: {
     String(args.serial),
     args.product.productName?.trim() || "-",
     args.product.productCode?.trim() || "-",
-    pending ? "…" : formatDeskRupees(args.quote?.quoteRs ?? null),
+    pending ? "…" : args.quote?.awaitingSettlement?.length ? AWAITING_SETTLEMENT : formatDeskRupees(args.quote?.quoteRs ?? null),
     formatDeskDate(args.quote?.asOf ?? args.asOf),
     pending ? "…" : formatPct(args.quote?.productIRR ?? null),
     pending ? "…" : formatPct(args.quote?.clientIRR ?? null),
@@ -268,8 +278,8 @@ export function buildProductBookMatrix(args: {
       leg ? formatDeskDate(leg.expiry) : "-",
       spread == null ? "-" : formatNumber(spread, 2),
       amount == null ? "-" : formatDeskRupees(amount),
-      mark ? formatNumber(mark.unwindOptionPrice, 2) : "…",
-      mark ? formatDeskRupees(mark.premiumOutflowAmount) : "…",
+      mark ? (mark.awaitingSettlement ? AWAITING_SETTLEMENT : formatNumber(mark.unwindOptionPrice, 2)) : "…",
+      mark ? (mark.awaitingSettlement ? AWAITING_SETTLEMENT : formatDeskRupees(mark.premiumOutflowAmount)) : "…",
       ...activeManagement,
     ];
   });
@@ -332,7 +342,7 @@ export function buildProductBookExcelMatrix(args: {
     args.serial,
     args.product.productName?.trim() || "-",
     args.product.productCode?.trim() || "-",
-    pending ? "-" : excelNumber(args.quote?.quoteRs),
+    pending ? "-" : args.quote?.awaitingSettlement?.length ? AWAITING_SETTLEMENT : excelNumber(args.quote?.quoteRs),
     excelDate(args.quote?.asOf ?? args.asOf),
     pending ? "-" : excelNumber(args.quote?.productIRR),
     pending ? "-" : excelNumber(args.quote?.clientIRR),
@@ -369,8 +379,8 @@ export function buildProductBookExcelMatrix(args: {
       leg ? excelDate(leg.expiry) : "-",
       excelNumber(spread),
       excelNumber(amount),
-      mark ? excelNumber(mark.unwindOptionPrice) : "-",
-      mark ? excelNumber(mark.premiumOutflowAmount) : "-",
+      mark ? (mark.awaitingSettlement ? AWAITING_SETTLEMENT : excelNumber(mark.unwindOptionPrice)) : "-",
+      mark ? (mark.awaitingSettlement ? AWAITING_SETTLEMENT : excelNumber(mark.premiumOutflowAmount)) : "-",
       ...activeManagement,
     ];
   });

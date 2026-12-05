@@ -4,6 +4,30 @@ Newest first. Each entry lists what changed, why, and where. Historical notes ar
 they were written on that day (a later entry may restyle something an earlier entry
 introduced).
 
+## 2026-12-05 — Expired options are worth their intrinsic, everywhere
+
+Owner rule of 5 Dec 2026: an expired option (expiry on or before the valuation date) is worth
+its intrinsic only, call `max(S − K, 0)` and put `max(K − S, 0)`, with S the index close on that
+leg's own expiry (the settlement), no volatility, time value, forward, discount or Bid Ask spread.
+An originally sold leg pays it; an originally bought leg receives it.
+
+- The **Pricer Table** now shows that intrinsic on Price, Sell and Buy for an expired leg (it showed
+  Excel's IFERROR 0), with the settlement close as Underlying Spot Level and "-" for Forward Growth,
+  Discount Yield, Implied Volatility, Volatility Bump, Bid Offer Spread and Delta. Screen, Excel and
+  PDF agree. Live legs are priced exactly as before. `priceLeg` takes the close as `settlementSpot`,
+  `priceProductBook` takes `expirySpots`, and `/api/pricer` fetches the closes it is not given.
+- A missing settlement close no longer fails a quote (`Yahoo expiry spot missing …`). The leg shows
+  **Awaiting settlement close**, it is left out of the totals, and Premium Outflow, Unwind Value,
+  the Unwind Quote and the Client and Residual IRRs say "Awaiting settlement close" until the close
+  arrives (`UnwindResult.awaitingSettlement`). Today's index is never used for an expired leg.
+  The desk has no stored index history of its own, so the close comes from Yahoo.
+- Options Book values, whole-book Premium Outflow and Unwind Value are unchanged: they already used
+  the intrinsic.
+- Active Management: the spread-free mid on an expired row (read by Expected Difference) is the
+  intrinsic, as the Options Book. While a leg awaits its close, Exit Value, Current and Expected IRR
+  and Expected Difference are blank with the warning "Awaiting Settlement Close On …".
+- The Pricer Table tab reads the same expiry closes as the unwind beside it.
+
 ## 2026-11-30 — The surface's own reference prices
 
 The owner's rule of 30 Nov 2026 replaces the 9 Nov rule. In November Nifty rose 13% (23,053.10 on

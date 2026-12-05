@@ -260,13 +260,15 @@ const sample = [
     threwNoMap = true;
   }
   let threwEmpty = "";
+  let waitingDays: string[] = [];
   try {
-    computeUnwind({ product: p, surface, inputs: { ...inputs, expirySpots: {} } });
+    waitingDays = computeUnwind({ product: p, surface, inputs: { ...inputs, expirySpots: {} } }).awaitingSettlement ?? [];
   } catch (err) {
     threwEmpty = err instanceof Error ? err.message : String(err);
   }
   check("a missing expirySpots map throws", threwNoMap);
-  check("a close missing from the map throws", /expiry spot missing/i.test(threwEmpty), threwEmpty);
+  // Owner rule 5 Dec 2026: a missing close never fails the unwind; the leg waits for its settlement close.
+  check("a close missing from the map leaves the leg awaiting settlement, never a throw", threwEmpty === "" && waitingDays.length > 0, threwEmpty || waitingDays.join(","));
 }
 
 // 8. Pricer rows and Options Book rows align by index.

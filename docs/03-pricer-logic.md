@@ -274,7 +274,7 @@ Delta = (Price(S + 0.5) − Price(S − 0.5)) / (2 * 0.5)
 ```
 
 A one-index-point centred finite difference. Puts carry a negative delta. Expired legs
-report Delta **0**.
+show Delta `-` (no delta after expiry).
 
 ## Option Code
 
@@ -296,34 +296,35 @@ string; otherwise it rebuilds the code from expiry and strike.
 ## Expired legs
 
 If the Unwinding Date is on or after the Option Expiry Date (`τ ≤ 0`) — including an
-observation date that has already passed — the Pricer does not settle at intrinsic.
-Excel’s Black–Scholes cell errors, and the Main Master `IFERROR` lookup stores 0.
-Single and multi desks share this path:
+observation date that has already passed — the leg has expired and is worth its intrinsic
+value only (owner rule, 5 Dec 2026). The spot is the index close on or before that leg's
+own expiry (Yahoo, India calendar date: the settlement), never today's index. No volatility,
+no time value, no forward or discount, no Bid Ask spread, only desk money rounding.
+Single and multi desks, the Options Book and the Pricer Table share this one price:
 
 | Field | Calls and puts |
 |-------|------|
-| Price / Sell / Buy | **0** |
-| Implied Volatility | **0** (no surface lookup; expiry may be absent from the grid) |
-| Volatility Bump | **0** |
-| Forward Growth / Discount Yield | **0** |
-| Bid Ask Spread | **0** (ignored on a settled option) |
-| Delta | 0 |
+| Price / Sell / Buy | Intrinsic: call `max(S − K, 0)`, put `max(K − S, 0)`, the same for all three |
+| Underlying Spot Level | The settlement close `S` the leg was priced at |
+| Implied Volatility, Volatility Bump, Forward Growth, Discount Yield, Bid Offer Spread, Delta | Do not apply, shown `-` |
 
-The Pricer table stays 0 after expiry (Excel IFERROR path) — do not change that path.
-The Options Book shows the in-the-money price on every expired option, and that price is
-the same whether the unwind action is Buy or Sell. A put is max(strike − spot, 0). A call
-is max(spot − strike, 0). The spot is the Yahoo close on or before that leg's own expiry.
-Original Sell pays it. Original Buy receives it as a positive inflow. Same strike and the
-same expiry spot produce the same price. Each leg's cash is that price times the Unwind
-Quantity on the row. Net Premium Outflow is the same price times Required Quantity on
-the whole issue, live marks included, and that sum enters Unwind Value. Out-of-the-money
-expired options stay 0.
+The Options Book shows the same price on every expired option, the same whether the unwind
+action is Buy or Sell. Original Sell pays it. Original Buy receives it as a positive inflow.
+Each leg's cash is that price times the Unwind Quantity on the row. Net Premium Outflow is
+the same price times Required Quantity on the whole issue, live marks included, and that sum
+enters Unwind Value. Out-of-the-money expired options are 0.
+
+If the settlement close is not available (Yahoo has not printed it), the row shows
+**Awaiting settlement close** instead of a price, and Premium Outflow, Unwind Value, the
+Unwind Quote and the Client and Residual IRRs say the same until it arrives. The quote never
+fails and never uses today's index for an expired leg. An option on its expiry day settles on
+the last completed close (the desk-spot rule), as before.
 
 | Surface | Expired in-the-money option | Expired out-of-the-money |
 |---------|-----------------------------|--------------------------|
-| Pricer Table | price / IV / rates = **0** | **0** |
-| Options Book table | in-the-money price × Unwind Quantity (bold). Sell pays. Buy receives. | **0** (faint) |
-| Net Premium Outflow / Unwind Value | in-the-money price × Required Quantity (whole issue) | expired legs contribute **0** |
+| Pricer Table | intrinsic on Price / Sell / Buy; vol, rate, spread and delta columns `-` | **0** |
+| Options Book table | intrinsic × Unwind Quantity (bold). Sell pays. Buy receives. | **0** (faint) |
+| Net Premium Outflow / Unwind Value | intrinsic × Required Quantity (whole issue) | expired legs contribute **0** |
 
 Covered by `npm run verify:edge`.
 
@@ -427,7 +428,7 @@ September 2026 quote is about **147.18 percent**. Documented in
 - Original **Buy** → Unwind Sell → **Sell Price**
 
 With Bid Ask Spread at zero the two prices are equal, so the mark is simply Price.
-After expiry both prices are 0, so the Options Book mark and the outflow are 0.
+After expiry both prices are the intrinsic at the settlement close, so the Options Book mark is that intrinsic.
 
 Live **Price**, **Sell Price**, and **Buy Price** are `roundDeskMoney` — two decimal places
 after Black–Scholes — the same paisa rounding Excel currency cells use. Options Book

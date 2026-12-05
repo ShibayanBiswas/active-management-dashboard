@@ -309,7 +309,7 @@ function allFinite(obj: Record<string, unknown>, prefix: string) {
   }
 }
 
-// 2. Expired leg via priceLeg: sell and buy are 0; delta 0
+// 2. Expired leg via priceLeg without its settlement close: awaiting, priced 0; delta 0
 {
   const sellLeg = { ...product.legs[0], originalSide: "Sell" };
   const buyLeg = { ...product.legs[0], originalSide: "Buy" };
@@ -340,6 +340,38 @@ function allFinite(obj: Record<string, unknown>, prefix: string) {
   check("expired discount yield is 0", sellPriced.discountYield === 0 && buyPriced.discountYield === 0);
   check("expired bid offer is 0", sellPriced.bidOffer === 0 && buyPriced.bidOffer === 0);
   check("expired flag is true", sellPriced.expired === true && buyPriced.expired === true);
+}
+
+// 2b. Expired leg with its settlement close: intrinsic only (owner rule 5 Dec 2026), Sell = Buy,
+// spot is the close, no vol / rate / spread / delta. Put max(K - S, 0), call max(S - K, 0).
+{
+  const strike = product.legs[0]!.strike;
+  const close = strike - 1234.5;
+  const putLeg = { ...product.legs[0]!, optionType: "Put" as const, originalSide: "Sell" as const };
+  const callLeg = { ...product.legs[0]!, optionType: "Call" as const, originalSide: "Buy" as const };
+  const valuationDate = parseISODate("2028-01-15");
+  const put = priceLeg({ leg: putLeg, spot: 20000, valuationDate, surface, bidAskSpread: 0.02, settlementSpot: close });
+  const call = priceLeg({ leg: callLeg, spot: 20000, valuationDate, surface, bidAskSpread: 0.02, settlementSpot: strike + 50.25 });
+  const otm = priceLeg({ leg: callLeg, spot: 20000, valuationDate, surface, bidAskSpread: 0.02, settlementSpot: close });
+  const awaiting = priceLeg({ leg: putLeg, spot: 20000, valuationDate, surface, bidAskSpread: 0.02, settlementSpot: null });
+  check("expired put = max(K - S, 0) on all three prices", put.price === 1234.5 && put.sellPrice === 1234.5 && put.buyPrice === 1234.5, String(put.price));
+  check("expired call = max(S - K, 0)", call.price === 50.25 && call.sellPrice === 50.25 && call.buyPrice === 50.25, String(call.price));
+  check("expired out-of-the-money call = 0", otm.price === 0 && otm.sellPrice === 0 && otm.buyPrice === 0);
+  check("expired row spot is the settlement close", put.spot === close);
+  check("expired row has no vol, rate, spread or delta", put.volatility === 0 && put.volBump === 0 && put.forwardGrowth === 0 && put.discountYield === 0 && put.bidOffer === 0 && put.delta === 0);
+  check("settled expired row is not awaiting", put.awaitingSettlement === false);
+  check("missing close is awaiting settlement, priced 0", awaiting.awaitingSettlement === true && awaiting.price === 0);
+  const waiting = computeUnwind({
+    product,
+    surface,
+    inputs: { debentures: 800, unwindDate: "2028-01-15", spot: 20000, underlying: "Nifty", expirySpots: {} },
+  });
+  check(
+    "a missing settlement close never fails the unwind: the day is listed and the legs are flagged",
+    (waiting.awaitingSettlement ?? []).length > 0 &&
+      Number.isFinite(waiting.unwindQuoteRs) &&
+      waiting.optionRows.every((r) => !r.expired || (r.awaitingSettlement === true && r.premiumOutflowRs === 0 && r.currentPrice === null)),
+  );
 }
 
 // 3. Unwind on the allotment date: invested 0, no NaN

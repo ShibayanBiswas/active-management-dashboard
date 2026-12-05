@@ -1,5 +1,5 @@
 import { legExpiryYmd, spotForExpiredSellPut } from "@/lib/engine/expiry-spots";
-import { priceLeg, unwindMarkPrice } from "@/lib/engine/pricer";
+import { expiredIntrinsicMark, priceLeg, unwindMarkPrice } from "@/lib/engine/pricer";
 import { bookPremiumFraction } from "@/lib/engine/product-premium";
 import type {
   MasterEconomics,
@@ -36,14 +36,8 @@ export function signedUnwindPrice(mark: number, unwindSide: string): number {
   return unwindSide.trim().toLowerCase() === "sell" ? abs : -abs;
 }
 
-/**
- * Expired option intrinsic at the settlement spot. Never negative.
- * Put: max(strike − spot, 0). Call: max(spot − strike, 0).
- */
-export function expiredIntrinsicMark(spot: number, strike: number, isCall: boolean): number {
-  const raw = isCall ? spot - strike : strike - spot;
-  return roundDeskMoney(Math.max(raw, 0));
-}
+/** Expired option intrinsic at the settlement spot (lives in the pricer, which marks expired legs too). */
+export { expiredIntrinsicMark };
 
 /** Expired put intrinsic. Kept for the sell-put checks. */
 export function expiredSellPutMark(spot: number, strike: number): number {
@@ -144,7 +138,16 @@ export function computeUnwind(args: {
   const optionRows: OptionTableRow[] = [];
   let issueOutflowRs = 0;
 
+  const awaitingDates = new Set<string>();
+
   for (const leg of liveLegs) {
+    // Expired (expiry on or before the unwinding date): intrinsic at the close on that leg's own expiry.
+    const expired = daysBetween(unwindDate, parseISODate(leg.expiry)) <= 0;
+    const settlementSpot = expired
+      ? spotForExpiredSellPut(legExpiryYmd(leg.expiry), spot, inputs.expirySpots)
+      : null;
+    const awaiting = expired && settlementSpot == null;
+    if (awaiting) awaitingDates.add(legExpiryYmd(leg.expiry));
     const priced = priceLeg({
       leg,
       spot,
@@ -152,6 +155,7 @@ export function computeUnwind(args: {
       surface,
       bidAskSpread,
       underlying,
+      settlementSpot,
     });
     const mark = unwindMarkPrice(priced, String(leg.originalSide));
 
@@ -180,18 +184,13 @@ export function computeUnwind(args: {
     const quantity = totalDebs > 0 ? issueQuantity * (dens / totalDebs) : 0;
 
     // Live: Unwind Buy → Pricer Buy Price, Unwind Sell → Pricer Sell Price.
-    // Expired: the same in-the-money price for Unwind Buy and Unwind Sell.
-    // Put is max(strike − spot, 0). Call is max(spot − strike, 0).
+    // Expired: the Pricer row is the intrinsic at the settlement close, the same for Unwind Buy and
+    // Unwind Sell. Put is max(strike − spot, 0). Call is max(spot − strike, 0).
     // The sign is applied only in the cash: original Sell pays, original Buy receives.
-    // Pricer table stays Excel IFERROR → 0.
-    const expired = daysBetween(unwindDate, parseISODate(leg.expiry)) <= 0;
-    const isCall = String(leg.optionType).toLowerCase().startsWith("c");
-    const settlementSpot = expired
-      ? spotForExpiredSellPut(legExpiryYmd(leg.expiry), spot, inputs.expirySpots)
-      : spot;
-    const intrinsic = expired ? expiredIntrinsicMark(settlementSpot, leg.strike, isCall) : null;
+    // Awaiting its close: priced 0, left out of every total, flagged on the row and the result.
+    const intrinsic = expired && !awaiting ? priced.price : null;
     const bookMark = intrinsic ?? mark;
-    const unwindPrice = intrinsic != null ? intrinsic : signedUnwindPrice(bookMark, unwind);
+    const unwindPrice = awaiting ? 0 : intrinsic != null ? intrinsic : signedUnwindPrice(bookMark, unwind);
     // Row cash uses the Unwind Quantity on this row (the typed holding).
     const premiumOutflowRs = roundDeskMoney(bookMark * quantity);
     // Main Master AC = Unwind Price × Required Quantity. Its sum is the whole-book outflow.
@@ -207,7 +206,7 @@ export function computeUnwind(args: {
     // Headline Current Premium Outflow: Calculator Current Price is the Main Master Unwind
     // Price (the bid or offer side, so Bid Ask Spread moves it), plus expired intrinsic.
     const showPrice = expired || mark > PRICE_BLANK_EPS;
-    const currentPrice = intrinsic != null && intrinsic > 0 ? intrinsic : showPrice ? mark : null;
+    const currentPrice = awaiting ? null : intrinsic != null && intrinsic > 0 ? intrinsic : showPrice ? mark : null;
     let premiumCell: number | null = null;
     if (!expired && showPrice && mark > PRICE_BLANK_EPS) {
       const count = groupCounts.get(groupKey(String(leg.optionType), leg.strike, leg.spreads)) ?? 1;
@@ -218,7 +217,7 @@ export function computeUnwind(args: {
       // Original Sell pays. Original Buy receives.
       const signed = original.trim().toLowerCase() === "sell" ? -intrinsic : intrinsic;
       premiumCell = (signed * spreadsSize) / count;
-    } else if (showPrice && expired) {
+    } else if (showPrice && expired && !awaiting) {
       premiumCell = 0;
     }
 
@@ -241,6 +240,7 @@ export function computeUnwind(args: {
       unwindPrice,
       premiumOutflowRs,
       expired,
+      ...(awaiting ? { awaitingSettlement: true } : {}),
     });
   }
 
@@ -325,5 +325,6 @@ export function computeUnwind(args: {
 
     masterEconomics,
     optionRows,
+    awaitingSettlement: [...awaitingDates].sort(),
   };
 }

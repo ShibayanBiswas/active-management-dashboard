@@ -184,6 +184,10 @@ export function scenarioGrid(args: {
   const baseSpot = deskPricingSpot({ ...inputs, underlying }) ?? inputs.spot;
   if (!(baseSpot > 0)) throw new Error("Scenario needs a positive desk spot");
   const base = args.baseResult ?? unwindAtLevel({ product, surface, base: inputs, level: baseSpot });
+  // An expired leg still waiting for its settlement close would leave every level short of its cash.
+  if (base.awaitingSettlement?.length) {
+    throw new Error(`Awaiting settlement close for ${base.awaitingSettlement.join(", ")}: the Scenario Grid prices once it is available`);
+  }
   const liveLegs = base.optionRows.filter((row) => !row.expired).length;
   const flat = liveLegs === 0;
   const levels = scenarioLevels(baseSpot, step, steps);

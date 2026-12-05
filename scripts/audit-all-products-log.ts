@@ -76,6 +76,7 @@ async function main() {
       valuationDate: asOf,
       surface,
       underlying,
+      expirySpots,
     });
 
     const legs = result.optionRows.map((row, i) => {
@@ -98,7 +99,7 @@ async function main() {
         bugs.push(`${product.productCode} buy qty negative ${row.strike}`);
       }
       const settlementSpot = row.expired
-        ? spotForExpiredSellPut(legExpiryYmd(row.expiry), spot, expirySpots)
+        ? (spotForExpiredSellPut(legExpiryYmd(row.expiry), spot, expirySpots) ?? spot)
         : spot;
       const intrinsic = row.expired ? expiredIntrinsicMark(settlementSpot, row.strike, isCall) : null;
       const countedInKpi = !row.expired || (intrinsic != null && intrinsic > 0);
@@ -144,7 +145,7 @@ async function main() {
           bugs.push(`${product.productCode} live mark ${row.strike}`);
         }
       }
-      if (pr.expired && (pr.price !== 0 || pr.sellPrice !== 0 || pr.buyPrice !== 0)) {
+      if (pr.expired && (pr.price !== intrinsic || pr.sellPrice !== intrinsic || pr.buyPrice !== intrinsic)) {
         bugs.push(`${product.productCode} pricer expired nonzero ${row.strike}`);
       }
       return {

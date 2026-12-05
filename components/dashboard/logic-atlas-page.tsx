@@ -129,8 +129,8 @@ const MODULES: LogicModule[] = [
       "Product Premium uses the per-leg Product Price from the Product Master, not a single product-level mark.",
       "Unwind Price is the pricer Buy mark when unwinding a sell, and the Sell mark when unwinding a buy.",
       "Options Book Premium Outflow Amount is holding-scaled quantity times the Pricer buy or sell mark. The Premium Outflow card is that mark times Required Quantity on the whole issue, so the number of debentures typed does not move it. Product Premium stays on Required Quantity.",
-      "An expired Sell put uses put intrinsic on the Options Book; that cash enters Premium Outflow / Unwind Value / quote. Pricer stays 0 after expiry.",
-      "Expired Pricer legs show IV 0 with delta zero and no bid-ask shift.",
+      "An expired put or call is worth its intrinsic at the close on its own expiry, on the Options Book and the Pricer alike; sold pays, bought receives, and that cash enters Premium Outflow / Unwind Value / quote.",
+      "Expired Pricer legs show the intrinsic on Price, Sell and Buy, with a dash for vol, rates, spread and delta.",
     ],
     outputs: ["Premium per Leg", "Product Premium", "Unwind Price", "Premium Outflow", "Current Premium Outflow Percent"],
     pipeline: [
@@ -243,7 +243,7 @@ const MODULES: LogicModule[] = [
     kicker: "Pricer",
     title: "Option prices",
     purpose:
-      "Live prices use the vol surface and the day's spot. An expired Sell put uses put intrinsic on the Options Book and that cash enters Premium Outflow; Pricer stays Excel 0.",
+      "Live prices use the vol surface and the day's spot. An expired Sell put uses put intrinsic on the Options Book and that cash enters Premium Outflow; the Pricer shows the same intrinsic.",
     tone: "green",
     metrics: [
       { label: "Columns", value: "14" },
@@ -255,7 +255,7 @@ const MODULES: LogicModule[] = [
       "Sell Price prices at volatility minus half the Bid Ask Spread; Buy Price prices at volatility plus half the spread.",
       "A blank Bid Ask Spread uses the Bid Ask table: each leg's expiry sets a spread s, from 0.75% through March 2027 down to 0.075% after March 2030, and Sell prices at volatility minus s, Buy at volatility plus s.",
       "Delta is a finite difference of one index point around the spot.",
-      "An expired Sell put uses put intrinsic on the Options Book; that cash enters Premium Outflow / Unwind Value / quote. Pricer stays 0 after expiry.",
+      "An expired put or call is worth its intrinsic at the close on its own expiry, on the Options Book and the Pricer alike; sold pays, bought receives, and that cash enters Premium Outflow / Unwind Value / quote.",
     ],
     outputs: ["Price", "Sell Price", "Buy Price", "Delta", "Volatility", "Discount Yield"],
     pipeline: [
@@ -285,7 +285,7 @@ const MODULES: LogicModule[] = [
         kind: "engine",
         label: "Price the option",
         description:
-          "A live put or call is priced on that forward. An expired Sell put uses put intrinsic in Premium Outflow / quote; Pricer stays Excel 0.",
+          "A live put or call is priced on that forward. An expired Sell put uses put intrinsic in Premium Outflow / quote; the Pricer shows the same intrinsic.",
       },
       {
         id: "px-out",
@@ -678,7 +678,7 @@ const LANES = [
     accent: "#d97706",
     dataLane: "Product facts, option legs, the chosen index, its spot, and the unwind date.",
     valuationPath: "Grown NBFC holding, grown credited premium, unused margin, the three rates, and the rupee book.",
-    payoffPath: "Option marks for every strike and expiry. Expired Sell put intrinsic is on the Options Book and in Premium Outflow; Pricer stays Excel 0.",
+    payoffPath: "Option marks for every strike and expiry. Expired Sell put intrinsic is on the Options Book and in Premium Outflow; the Pricer shows the same intrinsic.",
     signals: ["Unwind Quote", "Client rate", "Option cost", "Book value"],
   },
   {

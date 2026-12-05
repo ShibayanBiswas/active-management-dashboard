@@ -352,8 +352,8 @@ Product Premium Amount stays on Required Quantity (Main Master). Premium Outflow
 **on the Options Book** is the live Pricer unwind mark, or the expired in-the-money price,
 times the Unwind Quantity on that row. Net Premium Outflow on the NBFC Book is the same
 price times Required Quantity, summed over the whole issue (`row.issueQuantity`). Expired
-cash is not lot-rounded on either. **Pricer Table** still stores **0** after expiry
-(Excel IFERROR). Out-of-the-money expired options stay 0.
+cash is not lot-rounded on either. The **Pricer Table** shows the same intrinsic after expiry.
+Out-of-the-money expired options are 0.
 
 ### Unwind Side
 
@@ -394,7 +394,7 @@ Pricer Price / Sell / Buy are ROUND(BS, 2) — Excel currency cells / paisa.
 UnwindPrice           = unwindMarkPrice(pricerRow, originalSide)   // already 2 decimals
 PremiumOutflowAmount  = ROUND(that mark × Unwind Quantity, 2)
 
-Expired option — same price for Unwind Buy and Unwind Sell (Pricer stays 0):
+Expired option — same price for Unwind Buy and Unwind Sell, and on the Pricer Table:
 Put in the money  = ROUND(max(strike − spot_at_leg_expiry, 0), 2)
 Call in the money = ROUND(max(spot_at_leg_expiry − strike, 0), 2)
 spot_at_leg_expiry = Yahoo Finance close on the India calendar date of that expiry,
@@ -410,9 +410,9 @@ UnwindValue           = Grown + PremGrown + NetPremiumOutflow
                         + ROUND(Mobilization × MarginCost × residual / Tenor, 2)
 ```
 
-Excel’s Pricer lookup errors after expiry and stores **0** on Price/Sell/Buy — the desk
-**Pricer table matches that** and is not changed. On the Options Book and NBFC Premium
-Outflow, an expired option uses its intrinsic. A sold option that finishes in the money
+An expired option is worth its intrinsic only (owner rule, 5 Dec 2026): the Pricer Table,
+the Options Book and NBFC Premium Outflow all show it. Excel's IFERROR → 0 on the Pricer is
+not followed. A close not yet available shows "Awaiting settlement close". A sold option that finishes in the money
 is cash going out. A bought option that finishes in the money is cash coming in. The
 product Premium Outflow is those prices times Required Quantity, including the live marks.
 That counted cash is shown **prominent** (bold maroon). Expired out-of-the-money options
@@ -539,7 +539,7 @@ npm run verify:xlsm      # XLSM MarketData replay of Calculator / Master / Price
 
 | Case | Behaviour |
 |------|-----------|
-| Expired option | Pricer price 0. Options Book and Premium Outflow use the in-the-money price at the index close on or before that expiry; out of the money is 0 |
+| Expired option | Pricer, Options Book and Premium Outflow use the intrinsic at the index close on or before that expiry; out of the money is 0; a missing close shows Awaiting settlement close |
 | Unwind on or before allotment | Invested tenor clamped to 0; IRRs and grown values stay finite |
 | Non-positive debentures or spot | API returns HTTP 400 |
 | Invalid unwinding date | API returns HTTP 400 |

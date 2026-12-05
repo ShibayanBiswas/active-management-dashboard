@@ -76,23 +76,20 @@ export async function resolveExpirySpots(
 }
 
 /**
- * Settlement spot for an expired put or call.
- * A supplied map must contain the Yahoo close on/before that expiry.
- * Today's desk spot is used only when no map was supplied (locked formula fixtures).
+ * Settlement spot for an expired put or call: the index close on or before that leg's expiry.
+ * A supplied map without that close gives null: the leg waits for its settlement close (the
+ * screens show "Awaiting settlement close") instead of failing the quote or using today's index.
+ * Today's desk spot is used only when no map was supplied at all (locked formula fixtures).
  */
 export function spotForExpiredSellPut(
   legExpiryIso: string,
   deskSpot: number,
   expirySpots?: Record<string, number>,
-): number {
+): number | null {
   const iso = legExpiryIso.slice(0, 10);
   const historical = expirySpots?.[iso];
   if (historical != null && historical > 0) return historical;
-  if (expirySpots) {
-    throw new Error(
-      `Yahoo expiry spot missing for ${iso} — an expired option cannot be marked with today's index`,
-    );
-  }
+  if (expirySpots) return null;
   return deskSpot;
 }
 

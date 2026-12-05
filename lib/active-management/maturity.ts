@@ -53,10 +53,12 @@ import { daysBetween, parseISODate, roundDeskMoney } from "@/lib/utils";
  */
 export function expectedDifferenceAtMaturity(
   product: ProductMaster,
-  result: Pick<UnwindResult, "masterEconomics" | "investedTenorDays" | "residualTenor" | "optionRows" | "unwindDate">,
+  result: Pick<UnwindResult, "masterEconomics" | "investedTenorDays" | "residualTenor" | "optionRows" | "unwindDate" | "awaitingSettlement">,
   surface: VolSurface,
 ): number | null {
   if (!(product.mobilization > 0) || !(product.faceValue > 0)) return null;
+  // An expired leg still waiting for its settlement close has no cash yet: no figure rather than a partial one.
+  if (result.awaitingSettlement?.length) return null;
   const g = (rate: number, days: number) => Math.pow(1 + rate, days / 365);
   const invested = Math.max(result.investedTenorDays, 0);
   const residual = Math.max(result.residualTenor, 0);

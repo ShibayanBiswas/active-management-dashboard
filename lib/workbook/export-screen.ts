@@ -6,7 +6,7 @@ import type { UserOptions } from "jspdf-autotable";
 
 import { embedBrandLogo, fetchBrandLogoBase64 } from "@/lib/workbook/export-branding";
 import { buildDeskExportFilename } from "@/lib/workbook/export-filename";
-import { OPTION_BOOK_HEADERS } from "@/lib/workbook/export-columns";
+import { OPTION_BOOK_HEADERS, awaitingOr } from "@/lib/workbook/export-columns";
 import {
   SCREEN_EXPORT_DISCLAIMER,
   buildMultiProductBookWorkbook,
@@ -88,11 +88,11 @@ function inputRows(result: UnwindResult): KV {
 
 function quoteRows(result: UnwindResult): KV {
   return [
-    ["Unwind Quote Percent", formatPct(result.unwindQuotePct)],
-    ["Unwind Quote Amount", formatRs(result.unwindQuoteRs)],
+    ["Unwind Quote Percent", awaitingOr(result, formatPct(result.unwindQuotePct))],
+    ["Unwind Quote Amount", awaitingOr(result, formatRs(result.unwindQuoteRs))],
     ["Product Internal Rate of Return", formatPct(result.productIRR)],
-    ["Client Internal Rate of Return", formatPct(capAtProductIrr(result.clientIRR, result.productIRR))],
-    ["Residual Internal Rate of Return", formatPct(capAtProductIrr(result.residualIRR, result.productIRR))],
+    ["Client Internal Rate of Return", awaitingOr(result, formatPct(capAtProductIrr(result.clientIRR, result.productIRR)))],
+    ["Residual Internal Rate of Return", awaitingOr(result, formatPct(capAtProductIrr(result.residualIRR, result.productIRR)))],
   ];
 }
 
@@ -107,7 +107,7 @@ function fundingRows(result: UnwindResult): KV {
     ["NBFC Grown Value Percent", formatPct(result.nbfcGrownValue)],
     ["Premium Credited Percent", formatPct(result.premium)],
     ["Premium Grown Value Percent", formatPct(result.premiumGrownValue)],
-    ["Current Premium Outflow Percent", formatPct(result.currentPremOutflowPct)],
+    ["Current Premium Outflow Percent", awaitingOr(result, formatPct(result.currentPremOutflowPct))],
   ];
 }
 
@@ -117,9 +117,9 @@ function rupeeRows(result: UnwindResult): KV {
     ["NBFC Grown Value Rupees", formatRs(result.masterEconomics.grownValueRs)],
     ["Premium Credited", formatRs(result.masterEconomics.premiumCreditedRs)],
     ["Premium Grown Value Rupees", formatRs(result.masterEconomics.premGrownValueRs)],
-    ["Premium Outflow", formatRs(result.masterEconomics.premiumOutflowRs)],
-    ["Unwind Value", formatRs(result.masterEconomics.unwindValueRs)],
-    ["Book Unwind Per Debenture", formatRs(result.masterEconomics.unwindQuoteRs)],
+    ["Premium Outflow", awaitingOr(result, formatRs(result.masterEconomics.premiumOutflowRs))],
+    ["Unwind Value", awaitingOr(result, formatRs(result.masterEconomics.unwindValueRs))],
+    ["Book Unwind Per Debenture", awaitingOr(result, formatRs(result.masterEconomics.unwindQuoteRs))],
   ];
 }
 

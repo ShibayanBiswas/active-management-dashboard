@@ -95,7 +95,7 @@ Full table: [doc 03 — Golden rows](03-pricer-logic.md).
 ### `verify:edge` — `scripts/test-edge-cases.ts`
 
 1. All 24 legs expired → Options Book shows the in-the-money price, the same number for Unwind Buy and Unwind Sell. Put is max(strike − spot, 0). Call is max(spot − strike, 0). Original Sell pays. Original Buy receives a positive inflow. Each amount is that price times the row's Unwind Quantity. Net Premium Outflow is the sum of those amounts, and Unwind Value includes that sum. Pricer price stays 0; IV/bump/fwd/disc = 0
-2. Direct `priceLeg` expired path (price 0 + IV 0)
+2. Direct `priceLeg` expired path (intrinsic at the settlement close, Sell = Buy; awaiting a close prices 0 and is flagged)
 3. Allotment-day invested tenor 0, finite IRRs and economics
 4. Pre-allotment invested clamped to 0
 5. Spot 1 and spot 100,000 stay finite
@@ -103,7 +103,7 @@ Full table: [doc 03 — Golden rows](03-pricer-logic.md).
 7. Sensex name regex (substring / glued names; Bank Nifty stays Nifty)
 8. Remaining-expiry observation tabs (Ongoing / 1 / 2 / 3 Month slots, not calendar months) plus Desk Book **Expired** tab and live-maturity filter for Product Book / pickers
 9. Excel download autofit: date columns floor at width 12 (no `####`), content-sized widths
-10. Passed-observation options: Pricer price 0. Options Book shows intrinsic for puts and calls. Sell pays. Buy receives. That cash enters KPI / quote.
+10. Passed-observation options: Pricer and Options Book show intrinsic for puts and calls. Sell pays. Buy receives. That cash enters KPI / quote.
 11. Option marks / outflows are two decimal places end-to-end — never price 0.00 with a few paise of rupee outflow
 12. All-products E2E log (`npx tsx scripts/audit-all-products-log.ts`): every live product’s SpecRail cards (Quotes / Funding / Rupees / Facts) in `logs/all-products-cards-<asOf>.json`, full Options Book + Pricer legs in `logs/all-products-run-<asOf>-results.json`, gate summary in `logs/all-products-run-<asOf>-summary.json`
 
@@ -224,7 +224,7 @@ Run these in order.
    Rounded column. Unwind Option Price matches the Pricer mark for a live leg. An expired
    option shows intrinsic: put max(strike − spot, 0), call max(spot − strike, 0). Original
    Sell pays it. Original Buy receives it as a positive inflow. That cash enters Premium
-   Outflow / Unwind Value / headline quote (bold maroon). Pricer stays 0 after expiry.
+   Outflow / Unwind Value / headline quote (bold maroon). The Pricer shows the same intrinsic.
    Out-of-the-money expired options stay 0 (faint).
    Product Premium Per Spread is Product Price. Logic Atlas pipeline cards size to their copy.
 5. Unwinding date defaults to today. Spot fields show **—** until Yahoo fills them (or

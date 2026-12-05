@@ -91,8 +91,8 @@ new deployment's seed.
    receives it as a positive inflow. Each Options Book amount is that price times the
    row's Unwind Quantity (the typed holding). Net Premium Outflow is that price times
    Required Quantity summed over the whole issue (Main Master AC / AN), and that sum is
-   in Unwind Value, so the typed holding does not move the book quote. Pricer Price/Sell/Buy stay Excel IFERROR → 0. Out-of-the-money expired
-   options stay 0.
+   in Unwind Value, so the typed holding does not move the book quote. Pricer Price/Sell/Buy show the
+   same intrinsic. Out-of-the-money expired options are 0.
 6. Display Quantity, lot round-off, Premium, Product Premium and Premium Outflow are
    computed per leg.
 7. Whole-book rupee columns compound NBFC and premium over invested days.

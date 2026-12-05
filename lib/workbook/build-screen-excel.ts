@@ -6,9 +6,13 @@ import type ExcelJS from "exceljs";
 
 import { createWorkbook } from "@/lib/workbook/excel-runtime";
 import {
+  AWAITING_SETTLEMENT,
   OPTION_BOOK_HEADERS,
   PRICER_TABLE_HEADERS,
   PRODUCT_BOOK_HEADERS,
+  awaitingOr,
+  awaitingSettlementNote,
+  pricerRowText,
 } from "@/lib/workbook/export-columns";
 import {
   EXCEL_FONT,
@@ -67,16 +71,17 @@ function inputRows(result: UnwindResult): KV {
     ["Unwinding Date", excelDate(result.unwindDate)],
     ["Bid Ask Spread", result.bidAskSpread ?? "As Per Bid Ask Table"],
     ["Underlying Spot Level", result.spot],
+    ...(result.awaitingSettlement?.length ? ([["Settlement Close", awaitingSettlementNote(result) ?? ""]] as KV) : []),
   ];
 }
 
 function quoteRows(result: UnwindResult): KV {
   return [
-    ["Unwind Quote Percent", result.unwindQuotePct],
-    ["Unwind Quote Amount", result.unwindQuoteRs],
+    ["Unwind Quote Percent", awaitingOr(result, result.unwindQuotePct)],
+    ["Unwind Quote Amount", awaitingOr(result, result.unwindQuoteRs)],
     ["Product Internal Rate of Return", result.productIRR ?? "-"],
-    ["Client Internal Rate of Return", capAtProductIrr(result.clientIRR, result.productIRR) ?? "-"],
-    ["Residual Internal Rate of Return", capAtProductIrr(result.residualIRR, result.productIRR) ?? "-"],
+    ["Client Internal Rate of Return", awaitingOr(result, capAtProductIrr(result.clientIRR, result.productIRR) ?? "-")],
+    ["Residual Internal Rate of Return", awaitingOr(result, capAtProductIrr(result.residualIRR, result.productIRR) ?? "-")],
   ];
 }
 
@@ -107,7 +112,7 @@ function fundingRows(result: UnwindResult): KV {
     ["NBFC Grown Value Percent", result.nbfcGrownValue],
     ["Premium Credited Percent", result.premium],
     ["Premium Grown Value Percent", result.premiumGrownValue],
-    ["Current Premium Outflow Percent", result.currentPremOutflowPct],
+    ["Current Premium Outflow Percent", awaitingOr(result, result.currentPremOutflowPct)],
   ];
 }
 
@@ -117,9 +122,9 @@ function rupeeRows(result: UnwindResult): KV {
     ["NBFC Grown Value Rupees", result.masterEconomics.grownValueRs],
     ["Premium Credited", result.masterEconomics.premiumCreditedRs],
     ["Premium Grown Value Rupees", result.masterEconomics.premGrownValueRs],
-    ["Premium Outflow", result.masterEconomics.premiumOutflowRs],
-    ["Unwind Value", result.masterEconomics.unwindValueRs],
-    ["Book Unwind Per Debenture", result.masterEconomics.unwindQuoteRs],
+    ["Premium Outflow", awaitingOr(result, result.masterEconomics.premiumOutflowRs)],
+    ["Unwind Value", awaitingOr(result, result.masterEconomics.unwindValueRs)],
+    ["Book Unwind Per Debenture", awaitingOr(result, result.masterEconomics.unwindQuoteRs)],
   ];
 }
 
@@ -138,8 +143,8 @@ export function optionBookExcelRows(result: UnwindResult): ExcelCell[][] {
       Number.isNaN(expiry.getTime()) ? "-" : expiry,
       r.premiumPerSpread == null ? "-" : r.premiumPerSpread,
       r.prdPremium,
-      unwindDisplay,
-      r.premiumOutflowRs,
+      r.awaitingSettlement ? AWAITING_SETTLEMENT : unwindDisplay,
+      r.awaitingSettlement ? AWAITING_SETTLEMENT : r.premiumOutflowRs,
     ];
   });
 }
@@ -158,8 +163,8 @@ export function optionBookRowsFlat(result: UnwindResult): string[][] {
       formatDeskDate(r.expiry),
       r.premiumPerSpread == null ? "-" : formatNumber(r.premiumPerSpread, 2),
       formatRs(r.prdPremium),
-      formatNumber(unwindDisplay, 2),
-      formatRs(r.premiumOutflowRs),
+      r.awaitingSettlement ? AWAITING_SETTLEMENT : formatNumber(unwindDisplay, 2),
+      r.awaitingSettlement ? AWAITING_SETTLEMENT : formatRs(r.premiumOutflowRs),
     ];
   });
 }
@@ -168,42 +173,32 @@ export function pricerTableExcelRows(rows: PricerRow[]): ExcelCell[][] {
   return rows.map((r) => {
     const expiry = parseISODate(r.maturity);
     const valuation = parseISODate(r.valuationDate);
+    // Expired: intrinsic at the settlement close; the vol, rate, spread and delta columns do not apply.
+    const na = r.expired;
+    const waiting = r.expired && r.awaitingSettlement === true;
+    const price = (v: number): ExcelCell => (waiting ? AWAITING_SETTLEMENT : v);
+    const rate = (v: number): ExcelCell => (na ? "-" : v);
     return [
       r.strike,
       Number.isNaN(expiry.getTime()) ? "-" : expiry,
       Number.isNaN(valuation.getTime()) ? "-" : valuation,
       deskBlank(r.optionType),
-      r.spot,
-      r.forwardGrowth,
-      r.discountYield,
-      r.volatility,
-      r.volBump,
-      r.bidOffer,
-      r.price,
-      r.sellPrice,
-      r.buyPrice,
-      r.delta,
+      waiting ? "-" : r.spot,
+      rate(r.forwardGrowth),
+      rate(r.discountYield),
+      rate(r.volatility),
+      rate(r.volBump),
+      rate(r.bidOffer),
+      price(r.price),
+      price(r.sellPrice),
+      price(r.buyPrice),
+      na ? "-" : r.delta,
     ];
   });
 }
 
 export function pricerTableRowsFlat(rows: PricerRow[]): string[][] {
-  return rows.map((r) => [
-    formatNumber(r.strike, 0),
-    formatDeskDate(r.maturity),
-    formatDeskDate(r.valuationDate),
-    deskBlank(r.optionType),
-    formatNumber(r.spot, 2),
-    formatPct(r.forwardGrowth),
-    formatPct(r.discountYield),
-    formatPct(r.volatility),
-    formatPct(r.volBump),
-    formatPct(r.bidOffer),
-    formatNumber(r.price, 2),
-    formatNumber(r.sellPrice, 2),
-    formatNumber(r.buyPrice, 2),
-    formatNumber(r.delta, 6),
-  ]);
+  return rows.map(pricerRowText);
 }
 
 function addBanner(sheet: ExcelJS.Worksheet, title: string, subtitle: string, toCol: number, rowOffset = 0) {

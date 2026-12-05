@@ -78,6 +78,9 @@ export function activeManagementQuote(args: {
   const facts = observationFacts(product, asOf, fixings, args.today);
   const irr = irrSet(result, product);
   const warnings: string[] = [];
+  // Expired legs waiting for their settlement close: the book figures that need their cash stay blank.
+  const waiting = result.awaitingSettlement?.length ? result.awaitingSettlement : null;
+  for (const day of waiting ?? []) warnings.push(`Awaiting Settlement Close On ${formatDeskDateFull(day)}`);
   for (const day of facts.missingFixings) warnings.push(`Missing Fixing On ${formatDeskDateFull(day)}`);
   for (const point of facts.points) {
     if (point.provisional && point.fixing != null) warnings.push(`Provisional Fixing On ${formatDeskDateFull(point.date)}`);
@@ -91,7 +94,7 @@ export function activeManagementQuote(args: {
   if (target.target == null) warnings.push("No Actual Target");
   else if (target.source === "Top Sell Put Strike") warnings.push("Actual Target From Top Sell Put Strike");
   const finite = (v: number | null) => (v != null && Number.isFinite(v) ? v : null);
-  const exitValueRs = finite(bookValue(product, result).exitValueRs);
+  const exitValueRs = waiting ? null : finite(bookValue(product, result).exitValueRs);
 
   return {
     actualTarget: target.target,
@@ -106,14 +109,14 @@ export function activeManagementQuote(args: {
     averageSoFar: facts.averageSoFar,
     observationStatus: facts.status,
     maxIrr: irr.maxIrr,
-    currentIrr: irr.currentIrr,
+    currentIrr: waiting ? null : irr.currentIrr,
     assumedLevel: expected ? expected.level : result.spot > 0 ? result.spot : null,
-    expectedQuoteRs: expected ? expected.unwindQuoteRs : result.unwindQuoteRs,
-    expectedIrr: expected ? expected.expectedIrr : irr.currentIrr,
+    expectedQuoteRs: waiting ? null : expected ? expected.unwindQuoteRs : result.unwindQuoteRs,
+    expectedIrr: waiting ? null : expected ? expected.expectedIrr : irr.currentIrr,
     warnings,
     expectedDifferenceRs: expected ? expected.expectedDifferenceRs : expectedDifferenceAtMaturity(product, result, args.surface),
     pendingObservations: pendingObservationsText(facts.points.filter((p) => !p.passed).map((p) => p.date)),
     exitValueRs,
-    expectedExitValueRs: expected ? finite(expected.exitValueRs) : exitValueRs,
+    expectedExitValueRs: waiting ? null : expected ? finite(expected.exitValueRs) : exitValueRs,
   };
 }
