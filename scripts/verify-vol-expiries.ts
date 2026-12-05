@@ -8,22 +8,27 @@ import { formatDeskDate, formatDeskDateFull } from "../lib/utils";
 import volSeed from "../lib/data/vol-surface-seed.json";
 import type { VolSurface } from "../lib/types";
 
-/** December 2026 seed: the November 2026 grid from Final Surface Nov 26.xlsx, carried to December. */
+/**
+ * December 2026 seed: the Surface sheet of Surface Working - Nov26.xlsx (owner, 5-Dec-2026). 23-Nov-26 is left out (expired,
+ * #DIV/0! on 11 strikes); 29-Dec-30, 30-Jan-31 and 28-Mar-31 have no vols in the sheet and carry 24-Dec-29 flat.
+ */
 const LIVE_EXPIRIES = [
-  "23-Nov-26",
   "29-Dec-26",
+  "25-Jan-27",
+  "23-Feb-27",
   "30-Mar-27",
+  "27-Apr-27",
   "29-Jun-27",
   "28-Sep-27",
   "28-Dec-27",
   "28-Mar-28",
   "27-Jun-28",
-  "26-Sep-28",
   "26-Dec-28",
   "26-Jun-29",
   "24-Dec-29",
   "29-Dec-30",
-  "26-Mar-31",
+  "30-Jan-31",
+  "28-Mar-31",
 ];
 const MONTH_KEY = "2026-12";
 const REFERENCE_NIFTY = 26150.55;
@@ -95,14 +100,15 @@ async function main() {
   const sample = fs.readFileSync(`public/samples/${sampleName}`);
   checkSurface("sample workbook", parseVolSurfaceWorkbook(toBuffer(sample), MONTH_KEY));
 
-  // The desk's own file has no Deep column (dates sit just before 55%); it must parse to the seed.
+  // The desk's November file has no Deep column (dates sit just before 55%); Deep must take the 55% vol. It is no longer
+  // the seed's source, so only its own 14 expiries are checked.
   const deskFile = path.join(os.homedir(), "Downloads", "Final Surface Nov 26.xlsx");
   if (fs.existsSync(deskFile)) {
     const parsed = parseVolSurfaceWorkbook(toBuffer(fs.readFileSync(deskFile)), MONTH_KEY);
-    checkSurface("desk file without a Deep column", parsed);
+    assert("desk file without a Deep column: 14 expiries", parsed.expiries.length === 14, String(parsed.expiries.length));
     assert(
-      "desk file without a Deep column equals the seed grid",
-      JSON.stringify(parsed.volsPercent) === JSON.stringify(volSeed.volsPercent),
+      "desk file without a Deep column: Deep · ₹500 equals 55% on every expiry",
+      parsed.volsPercent.every((row) => row[0] === row[1]),
     );
   } else {
     console.log("SKIP desk file: Final Surface Nov 26.xlsx not in Downloads");
